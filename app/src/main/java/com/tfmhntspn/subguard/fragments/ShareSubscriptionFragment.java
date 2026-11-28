@@ -1,429 +1,725 @@
 package com.tfmhntspn.subguard.fragments;
 
 import android.os.Bundle;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.Toast;
-import android.view.View;
-import android.content.res.ColorStateList;
+import android.view.*;
+import android.widget.*;
 
-
-import androidx.core.content.ContextCompat;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
+import androidx.annotation.*;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import com.tfmhntspn.subguard.R;
-import com.tfmhntspn.subguard.databinding.FragmentShareSubscriptionBinding;
-import com.tfmhntspn.subguard.utils.SplitCalculator;
-import com.tfmhntspn.subguard.adapters.SplitParticipantAdapter;
-import com.tfmhntspn.subguard.models.SplitParticipant;
-import com.tfmhntspn.subguard.adapters.ConnectionSelectionAdapter;
+import com.google.firebase.auth.*;
+import com.google.firebase.database.*;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
+import com.tfmhntspn.subguard.R;
+import com.tfmhntspn.subguard.adapters.*;
+import com.tfmhntspn.subguard.databinding.FragmentShareSubscriptionBinding;
+import com.tfmhntspn.subguard.models.*;
+import com.tfmhntspn.subguard.repositories.*;
+import com.tfmhntspn.subguard.utils.SplitCalculator;
+
+import java.math.BigDecimal;
+import java.util.*;
 
 public class ShareSubscriptionFragment extends Fragment {
 
     private FragmentShareSubscriptionBinding binding;
-    private SplitParticipantAdapter participantAdapter;
-    private ConnectionSelectionAdapter connectionAdapter;
-    private final List<SplitParticipant> participants = new ArrayList<>();
 
-    private long selectedPriceCents = 1699;
-    private boolean isCustomSplit = false;
+    private final ConnectionRepository connections =
+            new ConnectionRepository();
+
+    private final PublicProfileRepository profiles =
+            new PublicProfileRepository();
+
+    private final SharedBillRepository bills =
+            new SharedBillRepository();
+
+    private final List<SplitParticipant> participants =
+            new ArrayList<>();
+
+    private final List<Subscription> subscriptions =
+            new ArrayList<>();
+
+    private final List<ConnectionSelectionAdapter.ConnectionOption>
+            allConnections = new ArrayList<>();
+
+    private SplitParticipantAdapter amountsAdapter;
+    private ConnectionSelectionAdapter selectionAdapter;
+    private SubscriptionChoiceAdapter subscriptionAdapter;
+
+    private Subscription chosen;
+    private long priceCents;
+    private boolean custom = false;
+    private boolean submitting = false;
+
+    private String myUid;
+    private SharedBillRepository.Bill editingBill;
+    private String editingBillId;
+    private Set<String> groupMemberIds;
 
     @Nullable
     @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
-                             @Nullable Bundle savedInstanceState) {
-        binding = FragmentShareSubscriptionBinding.inflate(inflater, container, false);
+    public View onCreateView(
+            @NonNull LayoutInflater inflater,
+            @Nullable ViewGroup container,
+            @Nullable Bundle savedInstanceState) {
+
+        binding = FragmentShareSubscriptionBinding.inflate(
+                inflater, container, false);
+
         return binding.getRoot();
     }
 
     @Override
-    public void onViewCreated(@NonNull View view,
-                              @Nullable Bundle savedInstanceState) {
+    public void onViewCreated(
+            @NonNull View view,
+            @Nullable Bundle savedInstanceState) {
+
         super.onViewCreated(view, savedInstanceState);
 
-        // Back button
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user == null) {
+            Toast.makeText(
+                    requireContext(),
+                    "Please sign in",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        myUid = user.getUid();
+        editingBillId = getArguments() == null ? null
+                : getArguments().getString("edit_bill_id");
+        ArrayList<String> groupMembers = getArguments() == null ? null
+                : getArguments().getStringArrayList("group_member_ids");
+        groupMemberIds = groupMembers == null ? null : new HashSet<>(groupMembers);
+        profiles.publishCurrentUser();
+
         binding.btnBack.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigateUp());
 
-        // Set up participant RecyclerView
-        binding.rvSplitParticipants.setLayoutManager(
-                new LinearLayoutManager(requireContext())
-        );
+        // Saved subscription list
+        binding.rvSubscriptionOptions.setLayoutManager(
+                new LinearLayoutManager(requireContext()));
 
-        participantAdapter = new SplitParticipantAdapter(
-                this::validateCurrentSplit
-        );
+        binding.rvSplitParticipants.setNestedScrollingEnabled(false);
+        binding.rvSplitParticipants.setHasFixedSize(false);
 
-        binding.rvSplitParticipants.setAdapter(participantAdapter);
+        subscriptionAdapter = new SubscriptionChoiceAdapter(subscription -> {
 
-        // Set up the connection selection list
-        binding.rvSelectConnections.setLayoutManager(
-                new LinearLayoutManager(requireContext())
-        );
-
-        connectionAdapter = new ConnectionSelectionAdapter(
-                selectedConnections -> {
-
-                    // Rebuild the participant list when selection changes
-                    updateSelectedParticipants(selectedConnections);
-                }
-        );
-
-        binding.rvSelectConnections.setAdapter(connectionAdapter);
-
-        // Temporary connections until Firebase is available
-        List<ConnectionSelectionAdapter.ConnectionOption> connections =
-                new ArrayList<>();
-
-        connections.add(
-                new ConnectionSelectionAdapter.ConnectionOption(
-                        "demo-maya", "Maya"
-                )
-        );
-
-        connections.add(
-                new ConnectionSelectionAdapter.ConnectionOption(
-                        "demo-jordan", "Jordan"
-                )
-        );
-
-        connections.add(
-                new ConnectionSelectionAdapter.ConnectionOption(
-                        "demo-sarah", "Sarah"
-                )
-        );
-
-        connectionAdapter.updateConnections(connections);
-
-
-        // Subscription selection
-        binding.pickNetflix.setOnClickListener(v -> {
-            selectedPriceCents = 1699;
-            selectSubscription(0);
-        });
-
-        binding.pickSpotify.setOnClickListener(v -> {
-            selectedPriceCents = 1199;
-            selectSubscription(1);
-        });
-
-        binding.pickCrave.setOnClickListener(v -> {
-            selectedPriceCents = 1999;
-            selectSubscription(2);
-        });
-
-        // Equal Split
-        binding.btnSplitEqual.setOnClickListener(v -> {
-
-            isCustomSplit = false;
-
-            binding.btnSplitEqual.setBackgroundResource(
-                    R.drawable.bg_pill_green
-            );
-
-            binding.btnSplitCustom.setBackgroundResource(
-                    R.drawable.bg_pill_elevated
-            );
-
-            updateEqualSplit();
-            participantAdapter.setCustomMode(false);
-            validateCurrentSplit();
-        });
-
-        // Custom Split
-        binding.btnSplitCustom.setOnClickListener(v -> {
-
-            isCustomSplit = true;
-
-            binding.btnSplitCustom.setBackgroundResource(
-                    R.drawable.bg_pill_green
-            );
-
-            binding.btnSplitEqual.setBackgroundResource(
-                    R.drawable.bg_pill_elevated
-            );
-
-            participantAdapter.setCustomMode(true);
-            validateCurrentSplit();
-        });
-
-        // Submit proposed split
-        binding.btnSendForApproval.setOnClickListener(v -> {
-
-            if (!isSplitValid()) {
-                Toast.makeText(
-                        requireContext(),
-                        "Split amounts must equal the subscription total.",
-                        Toast.LENGTH_SHORT
-                ).show();
+            if (editingBill != null && !editingBill.subscriptionId.equals(subscription.getId())) {
+                toast("To change the subscription itself, create a new shared bill.");
+                subscriptionAdapter.selectById(editingBill.subscriptionId);
                 return;
             }
 
-            Toast.makeText(
-                    requireContext(),
-                    "Split is valid. Firebase saving is not connected yet.",
-                    Toast.LENGTH_LONG
-            ).show();
+            chosen = subscription;
+
+            try {
+                priceCents = BigDecimal.valueOf(subscription.getCost())
+                        .movePointRight(2)
+                        .longValueExact();
+            } catch (ArithmeticException ex) {
+                priceCents = 0;
+            }
+
+            amountsAdapter.clearCustomAmounts();
+            recalculateEqual();
+            refreshAllocation();
+        });
+
+        binding.rvSubscriptionOptions.setAdapter(subscriptionAdapter);
+
+        binding.etSearchSubscriptions.addTextChangedListener(
+                searchWatcher(this::filterSubscriptions));
+
+        binding.etSearchShareConnections.addTextChangedListener(
+                searchWatcher(this::filterConnections));
+
+        // Split participants list
+        binding.rvSplitParticipants.setLayoutManager(
+                new LinearLayoutManager(requireContext()));
+
+        amountsAdapter = new SplitParticipantAdapter(
+                this::refreshAllocation);
+
+        binding.rvSplitParticipants.setAdapter(amountsAdapter);
+
+        // Connections list
+        binding.rvSelectConnections.setLayoutManager(
+                new LinearLayoutManager(requireContext()));
+
+        selectionAdapter = new ConnectionSelectionAdapter(selected -> {
+
+            participants.clear();
+
+            participants.add(
+                    new SplitParticipant(myUid, "You", 0));
+
+            for (ConnectionSelectionAdapter.ConnectionOption connection
+                    : selected) {
+
+                participants.add(new SplitParticipant(
+                        connection.userId,
+                        connection.displayName,
+                        0));
+            }
+
+            amountsAdapter.updateParticipants(participants);
+
+            if (!custom) {
+                recalculateEqual();
+            }
+
+            refreshAllocation();
+        });
+
+        binding.rvSelectConnections.setAdapter(selectionAdapter);
+
+        participants.add(new SplitParticipant(
+                myUid, "You", 0));
+
+        amountsAdapter.updateParticipants(participants);
+
+        // Equal split
+        binding.btnSplitEqual.setOnClickListener(v -> {
+
+            custom = false;
+
+            binding.btnSplitEqual.setBackgroundResource(
+                    R.drawable.bg_pill_green);
+
+            binding.btnSplitCustom.setBackgroundResource(
+                    R.drawable.bg_pill_elevated);
+
+            recalculateEqual();
+            amountsAdapter.setCustomMode(false);
+            refreshAllocation();
+        });
+
+        // Custom split
+        binding.btnSplitCustom.setOnClickListener(v -> {
+
+            custom = true;
+
+            binding.btnSplitCustom.setBackgroundResource(
+                    R.drawable.bg_pill_green);
+
+            binding.btnSplitEqual.setBackgroundResource(
+                    R.drawable.bg_pill_elevated);
+
+            amountsAdapter.setCustomMode(true);
+            refreshAllocation();
+        });
+
+        binding.btnSendForApproval.setOnClickListener(v -> submit());
+
+        if (editingBillId != null) {
+            binding.btnSendForApproval.setText("Save split changes");
+            loadBillForEdit();
+        } else {
+            loadSubscriptions();
+            loadConnections();
+        }
+        refreshAllocation();
+    }
+
+    private void loadBillForEdit() {
+        bills.listMyBills(new SharedBillRepository.ListCallback() {
+            @Override
+            public void loaded(List<SharedBillRepository.Bill> records) {
+                if (binding == null) return;
+                for (SharedBillRepository.Bill record : records) {
+                    if (editingBillId.equals(record.id)) {
+                        if (!myUid.equals(record.ownerId)) {
+                            toast("Only the creator can edit this split.");
+                            NavHostFragment.findNavController(ShareSubscriptionFragment.this).navigateUp();
+                            return;
+                        }
+                        if (!record.paidReports.isEmpty() || !record.confirmed.isEmpty()) {
+                            toast("A payment is already recorded. Create a new bill instead.");
+                            NavHostFragment.findNavController(ShareSubscriptionFragment.this).navigateUp();
+                            return;
+                        }
+                        editingBill = record;
+                        priceCents = record.amountCents;
+                        loadSubscriptions();
+                        loadConnections();
+                        return;
+                    }
+                }
+                toast("Shared subscription not found.");
+                NavHostFragment.findNavController(ShareSubscriptionFragment.this).navigateUp();
+            }
+
+            @Override
+            public void failed(String error) {
+                toast(error);
+            }
         });
     }
 
+    private android.text.TextWatcher searchWatcher(Runnable action) {
 
-    private void updateSelectedParticipants(
-            List<ConnectionSelectionAdapter.ConnectionOption> selectedConnections) {
+        return new android.text.TextWatcher() {
 
-        participants.clear();
+            @Override
+            public void beforeTextChanged(
+                    CharSequence s, int start, int count, int after) {
+            }
 
-        // Always include the subscription payer
-        participants.add(
-                new SplitParticipant("demo-owner", "You", 0)
-        );
+            @Override
+            public void onTextChanged(
+                    CharSequence s, int start, int before, int count) {
+                action.run();
+            }
 
-        // Add each selected connection
-        for (ConnectionSelectionAdapter.ConnectionOption connection
-                : selectedConnections) {
+            @Override
+            public void afterTextChanged(
+                    android.text.Editable s) {
+            }
+        };
+    }
 
-            participants.add(
-                    new SplitParticipant(
-                            connection.userId,
-                            connection.displayName,
-                            0
-                    )
-            );
+    private void loadSubscriptions() {
+
+        FirebaseDatabase.getInstance()
+                .getReference("subscriptions")
+                .child(myUid)
+                .addListenerForSingleValueEvent(new ValueEventListener() {
+
+                    @Override
+                    public void onDataChange(
+                            @NonNull DataSnapshot snapshot) {
+
+                        if (binding == null) return;
+
+                        subscriptions.clear();
+
+                        for (DataSnapshot child : snapshot.getChildren()) {
+
+                            Subscription item =
+                                    child.getValue(Subscription.class);
+
+                            if (item == null
+                                    || item.getName() == null
+                                    || item.getCost() <= 0) {
+                                continue;
+                            }
+
+                            if (item.getId() == null) {
+                                item.setId(child.getKey());
+                            }
+
+                            subscriptions.add(item);
+                        }
+
+                        subscriptions.sort(
+                                (a, b) -> a.getName()
+                                        .compareToIgnoreCase(b.getName()));
+
+                        if (editingBill != null) {
+                            for (Subscription item : subscriptions) {
+                                if (editingBill.subscriptionId.equals(item.getId())) {
+                                    chosen = item;
+                                    priceCents = editingBill.amountCents;
+                                    subscriptionAdapter.selectById(item.getId());
+                                    break;
+                                }
+                            }
+                            if (chosen == null) {
+                                toast("The original subscription is unavailable.");
+                            }
+                        }
+
+                        filterSubscriptions();
+                    }
+
+                    @Override
+                    public void onCancelled(
+                            @NonNull DatabaseError error) {
+                        toast(error.getMessage());
+                    }
+                });
+    }
+
+    private void filterSubscriptions() {
+
+        if (binding == null || subscriptionAdapter == null) return;
+
+        String term = binding.etSearchSubscriptions
+                .getText()
+                .toString()
+                .trim()
+                .toLowerCase(Locale.ROOT);
+
+        List<Subscription> results = new ArrayList<>();
+
+        for (Subscription item : subscriptions) {
+
+            if (item.getName().toLowerCase(Locale.ROOT).contains(term)
+                    || (item.getCategory() != null
+                    && item.getCategory()
+                    .toLowerCase(Locale.ROOT)
+                    .contains(term))) {
+
+                results.add(item);
+            }
         }
 
-        if (isCustomSplit) {
-            participantAdapter.updateParticipants(participants);
-        } else {
-            updateEqualSplit();
-        }
+        subscriptionAdapter.update(results);
 
-        validateCurrentSplit();
+        binding.tvNoSubscriptions.setVisibility(
+                results.isEmpty() ? View.VISIBLE : View.GONE);
+
+        binding.tvNoSubscriptions.setText(
+                subscriptions.isEmpty()
+                        ? "No saved subscriptions yet. Add one in Subscriptions."
+                        : "No subscriptions match your search.");
+    }
+
+    private void filterConnections() {
+
+        if (binding == null || selectionAdapter == null) return;
+
+        String term = binding.etSearchShareConnections
+                .getText()
+                .toString()
+                .trim()
+                .toLowerCase(Locale.ROOT);
+
+        selectionAdapter.filter(term);
+
+        binding.tvNoShareConnections.setVisibility(
+                selectionAdapter.getItemCount() == 0
+                        ? View.VISIBLE
+                        : View.GONE);
+
+        binding.tvNoShareConnections.setText(
+                allConnections.isEmpty()
+                        ? "No connections yet. Connect with someone first."
+                        : "No connections match your search.");
     }
 
 
+    private void loadConnections() {
 
-    private void selectSubscription(int selected) {
+        connections.getAcceptedConnections(
+                myUid,
+                new ConnectionRepository.LoadRequestsCallback() {
 
-        binding.pickNetflix.setBackgroundResource(
-                selected == 0
-                        ? R.drawable.bg_pill_green
-                        : R.drawable.bg_card_rounded
-        );
+                    @Override
+                    public void onSuccess(List<Connection> records) {
 
-        binding.pickSpotify.setBackgroundResource(
-                selected == 1
-                        ? R.drawable.bg_pill_green
-                        : R.drawable.bg_card_rounded
-        );
+                        if (binding == null) return;
 
-        binding.pickCrave.setBackgroundResource(
-                selected == 2
-                        ? R.drawable.bg_pill_green
-                        : R.drawable.bg_card_rounded
-        );
+                        Map<String, String> userIds =
+                                new LinkedHashMap<>();
 
-        String price = String.format(
-                Locale.US,
-                "$%.2f",
-                selectedPriceCents / 100.0
-        );
+                        for (Connection connection : records) {
 
-        binding.tvSplitHeader.setText(
-                "2 · SPLIT " + price + " WITH"
-        );
+                            String other = myUid.equals(
+                                    connection.getSenderId())
+                                    ? connection.getReceiverId()
+                                    : connection.getSenderId();
 
-        participantAdapter.clearCustomAmounts();
+                            userIds.put(other, other);
+                        }
 
-        if (!isCustomSplit) {
-            updateEqualSplit();
-        }
+                        if (userIds.isEmpty()) {
 
-        validateCurrentSplit();
+                            allConnections.clear();
+                            selectionAdapter.updateConnections(
+                                    allConnections);
+
+                            filterConnections();
+                            return;
+                        }
+
+                        List<ConnectionSelectionAdapter.ConnectionOption>
+                                options = new ArrayList<>();
+
+                        int[] remaining = {userIds.size()};
+
+                        for (String other : userIds.keySet()) {
+
+                            profiles.load(other, (id, name, publicId) -> {
+
+                                options.add(
+                                        new ConnectionSelectionAdapter.ConnectionOption(
+                                                other,
+                                                name.equals("Unknown User")
+                                                        ? (publicId.isEmpty()
+                                                           ? "Unknown User"
+                                                           : "Member " + publicId)
+                                                        : name,
+                                                publicId));
+
+                                if (--remaining[0] == 0
+                                        && binding != null) {
+
+                                    allConnections.clear();
+                                    allConnections.addAll(options);
+
+                                    allConnections.sort(
+                                            (a, b) -> a.displayName
+                                                    .compareToIgnoreCase(
+                                                            b.displayName));
+
+                                    selectionAdapter.updateConnections(
+                                            allConnections);
+
+                                    if (editingBill == null && groupMemberIds != null) {
+                                        Set<String> selected = new HashSet<>(groupMemberIds);
+                                        selected.remove(myUid);
+                                        selectionAdapter.selectUsers(selected);
+                                    }
+
+                                    if (editingBill != null) {
+                                        Set<String> selected = new HashSet<>(editingBill.shares.keySet());
+                                        selected.remove(myUid);
+                                        selectionAdapter.selectUsers(selected);
+                                        amountsAdapter.setCustomAmounts(editingBill.shares);
+                                        long[] equal = SplitCalculator.calculateEqualSplit(
+                                                editingBill.amountCents, participants.size());
+                                        boolean same = equal.length == participants.size();
+                                        for (int i = 0; i < equal.length && same; i++) {
+                                            if (editingBill.shares.getOrDefault(
+                                                    participants.get(i).getUserId(), -1L) != equal[i]) {
+                                                same = false;
+                                            }
+                                        }
+                                        if (!same) binding.btnSplitCustom.performClick();
+                                        else binding.btnSplitEqual.performClick();
+                                    }
+
+                                    filterConnections();
+
+                                }
+                            });
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(String error) {
+                        toast(error);
+                    }
+                });
     }
 
-    private void updateEqualSplit() {
+    private void recalculateEqual() {
 
-        if (participants.isEmpty()) {
-            participantAdapter.updateParticipants(participants);
-            return;
-        }
+        if (participants.isEmpty() || priceCents <= 0) return;
 
         long[] amounts = SplitCalculator.calculateEqualSplit(
-                selectedPriceCents,
-                participants.size()
-        );
+                priceCents,
+                participants.size());
 
-        for (int i = 0; i < participants.size(); i++) {
+        for (int i = 0; i < amounts.length; i++) {
+
             participants.get(i).setAmountCents(amounts[i]);
         }
 
-        participantAdapter.updateParticipants(participants);
+        amountsAdapter.updateParticipants(participants);
     }
 
+    private boolean valid() {
 
-    private boolean isSplitValid() {
-
-        // Require the payer and at least one other participant
-        if (participants.size() < 2 || selectedPriceCents <= 0) {
+        if (chosen == null
+                || priceCents <= 0
+                || participants.size() < 2) {
             return false;
         }
 
-        if (!isCustomSplit) {
-            return true;
-        }
+        if (!custom) return true;
 
-        long[] amounts = participantAdapter.getCustomAmountsCents();
+        long[] amounts = amountsAdapter.getCustomAmountsCents();
 
-        return amounts != null &&
-                SplitCalculator.validateCustomSplit(
-                        selectedPriceCents,
-                        amounts
-                );
+        return amounts != null
+                && SplitCalculator.validateCustomSplit(
+                priceCents,
+                amounts);
     }
 
+    private void refreshAllocation() {
 
-    private void updateSplitSummary() {
+        if (binding == null || amountsAdapter == null) return;
 
-        // Equal split: show only subscription total
-        if (!isCustomSplit) {
+        boolean ready = valid();
 
-            binding.layoutEqualTotal.setVisibility(View.VISIBLE);
-            binding.layoutAllocationProgress.setVisibility(View.GONE);
+        binding.btnSendForApproval.setEnabled(
+                ready && !submitting);
 
-            binding.tvSubscriptionTotal.setText(
-                    formatMoney(selectedPriceCents)
-            );
+        binding.btnSendForApproval.setAlpha(
+                ready && !submitting ? 1f : 0.5f);
+
+        boolean available = chosen != null && priceCents > 0;
+
+        binding.layoutAllocationSummary.setVisibility(
+                custom ? View.VISIBLE : View.GONE);
+
+        // Equal split shows each person's calculated amount
+        // in the participant RecyclerView.
+        if (!custom) {
+
+            binding.tvAllocationStatus.setText(
+                    available && participants.size() >= 2
+                            ? "Equal shares automatically calculated for "
+                              + participants.size() + " people."
+                            : "Choose a subscription and at least one connection.");
 
             return;
         }
 
-        // Custom split: show allocation progress
-        binding.layoutEqualTotal.setVisibility(View.GONE);
-        binding.layoutAllocationProgress.setVisibility(View.VISIBLE);
+        // Custom split shows dynamically allocated amounts.
+        long allocated = amountsAdapter.getTotalAllocatedCents();
 
-        long allocated = participantAdapter.getTotalAllocatedCents();
+        binding.tvAllocatedAmount.setText(
+                allocated < 0
+                        ? "Invalid amount"
+                        : money(allocated));
 
-        // Invalid or excessively large input
-        if (allocated < 0) {
+        int color;
+        String feedback;
 
-            binding.tvAllocationAmount.setText("Invalid amount");
+        if (!available) {
 
-            binding.progressAllocation.setProgress(0);
+            color = R.color.text_primary;
 
-            binding.tvAllocationStatus.setText(
-                    "Enter valid amounts with up to 2 decimal places"
-            );
+            feedback =
+                    "Choose a subscription to see the amount to allocate.";
 
-            setAllocationColor(R.color.danger_red);
-            return;
-        }
+        } else if (allocated < 0) {
 
-        // Example: $12.00 / $16.99
-        binding.tvAllocationAmount.setText(
-                formatMoney(allocated)
-                        + " / "
-                        + formatMoney(selectedPriceCents)
-        );
+            color = R.color.danger_red;
 
-        // Convert allocation into a progress percentage
-        int progress = (int) Math.min(
-                1000,
-                (allocated / (double) selectedPriceCents) * 1000
-        );
+            feedback =
+                    "Enter valid amounts using no more than two decimal places.";
 
-        binding.progressAllocation.setProgress(progress);
+        } else if (allocated > priceCents) {
 
-        long difference = selectedPriceCents - allocated;
+            color = R.color.danger_red;
 
-        if (difference > 0) {
+            feedback = money(allocated - priceCents)
+                    + " over the subscription total";
 
-            // Under the total
-            binding.tvAllocationStatus.setText(
-                    formatMoney(difference) + " left to allocate"
-            );
+        } else if (allocated == priceCents) {
 
-            setAllocationColor(R.color.accent_blue);
+            color = R.color.accent_green_text;
 
-        } else if (difference == 0) {
-
-            // Exactly matches the subscription cost
-            binding.tvAllocationStatus.setText(
-                    participants.size() >= 2
-                            ? "Ready to send for approval"
-                            : "Select at least one connection"
-            );
-
-            setAllocationColor(R.color.accent_green_text);
+            feedback = "Fully allocated — ready to send for approval";
 
         } else {
 
-            // Over the subscription cost
-            binding.tvAllocationStatus.setText(
-                    formatMoney(-difference) + " over the total"
-            );
+            color = R.color.text_primary;
 
-            setAllocationColor(R.color.danger_red);
+            feedback = money(priceCents - allocated)
+                    + " left to allocate";
         }
+
+        int resolvedColor =
+                androidx.core.content.ContextCompat.getColor(
+                        requireContext(),
+                        color);
+
+        binding.tvAllocationFeedback.setText(feedback);
+        binding.tvAllocationFeedback.setTextColor(resolvedColor);
+
+        binding.tvAllocatedAmount.setTextColor(resolvedColor);
+
+        binding.tvAllocationStatus.setText(
+                ready
+                        ? "All shares add up to the subscription cost."
+                        : "Enter amounts for everyone, including yourself, before sending.");
     }
 
-    private void setAllocationColor(int colorResource) {
+    private void submit() {
 
-        int color = ContextCompat.getColor(
-                requireContext(),
-                colorResource
-        );
+        if (!valid()) return;
 
-        binding.tvAllocationAmount.setTextColor(color);
-        binding.tvAllocationStatus.setTextColor(color);
+        Map<String, Long> shares = new LinkedHashMap<>();
 
-        binding.progressAllocation.setProgressTintList(
-                ColorStateList.valueOf(color)
-        );
+        long[] customAmounts = custom
+                ? amountsAdapter.getCustomAmountsCents()
+                : null;
+
+        for (int i = 0; i < participants.size(); i++) {
+
+            SplitParticipant participant = participants.get(i);
+
+            shares.put(
+                    participant.getUserId(),
+                    custom
+                            ? customAmounts[i]
+                            : participant.getAmountCents());
+        }
+
+        if (submitting) return;
+
+        submitting = true;
+
+        binding.btnSendForApproval.setEnabled(false);
+
+        SharedBillRepository.Callback saveCallback = new SharedBillRepository.Callback() {
+            @Override
+            public void success() {
+                if (binding == null) return;
+                toast(editingBill == null ? "Approval invitations sent"
+                        : "Split updated. Participants must approve again.");
+                NavHostFragment.findNavController(ShareSubscriptionFragment.this).navigateUp();
+            }
+
+            @Override
+            public void failure(String message) {
+                submitting = false;
+                if (binding == null) return;
+                toast(message);
+                refreshAllocation();
+            }
+        };
+
+        if (editingBill != null) {
+            bills.update(editingBill.id, shares, saveCallback);
+            return;
+        }
+
+        bills.create(
+                chosen.getId(),
+                chosen.getName(),
+                chosen.getCurrency(),
+                chosen.getBillingCycle(),
+                priceCents,
+                shares,
+                saveCallback);
     }
 
-    private String formatMoney(long cents) {
+    private String money(long cents) {
+
         return String.format(
                 Locale.US,
                 "$%d.%02d",
                 cents / 100,
-                cents % 100
-        );
+                cents % 100);
     }
 
+    private void toast(String message) {
 
+        if (isAdded()) {
 
-
-    private void validateCurrentSplit() {
-
-        if (binding == null) {
-            return;
+            Toast.makeText(
+                    requireContext(),
+                    message,
+                    Toast.LENGTH_LONG
+            ).show();
         }
-
-        updateSplitSummary();
-
-        boolean valid = isSplitValid();
-
-        binding.btnSendForApproval.setEnabled(valid);
-        binding.btnSendForApproval.setAlpha(
-                valid ? 1.0f : 0.5f
-        );
     }
-
 
     @Override
     public void onDestroyView() {
+
         super.onDestroyView();
         binding = null;
     }
-
-
 }

@@ -145,7 +145,6 @@ public class UserRepository {
         );
     }
 
-
     private void saveUpdates(
             DatabaseReference userRef,
             Map<String, Object> updates,
@@ -153,19 +152,28 @@ public class UserRepository {
     ) {
 
         if (updates.isEmpty()) {
+
+            // Existing user: ensure public profile is published.
+            new PublicProfileRepository().publishCurrentUser();
+
             callback.onSuccess();
             return;
         }
 
         userRef.updateChildren(updates)
-                .addOnSuccessListener(unused -> callback.onSuccess())
-                .addOnFailureListener(e ->
-                        callback.onFailure(e.getMessage())
-                );
+                .addOnSuccessListener(unused -> {
+
+                    // Private profile and public ID have been saved.
+                    // Now publish the name and public ID.
+                    new PublicProfileRepository().publishCurrentUser();
+
+                    callback.onSuccess();
+                })
+                .addOnFailureListener(error -> {
+
+                    callback.onFailure(error.getMessage());
+                });
     }
-
-
-
 
     private void reserveUniquePublicId(
             String uid,

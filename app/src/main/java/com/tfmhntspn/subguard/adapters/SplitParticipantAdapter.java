@@ -144,6 +144,16 @@ public class SplitParticipantAdapter
         notifyDataSetChanged();
     }
 
+    public void setCustomAmounts(Map<String, Long> amounts) {
+        customInputs.clear();
+        for (Map.Entry<String, Long> entry : amounts.entrySet()) {
+            long cents = entry.getValue();
+            customInputs.put(entry.getKey(), String.format(Locale.US,
+                    "%d.%02d", cents / 100, cents % 100));
+        }
+        notifyDataSetChanged();
+    }
+
     public boolean isCustomMode() {
         return customMode;
     }

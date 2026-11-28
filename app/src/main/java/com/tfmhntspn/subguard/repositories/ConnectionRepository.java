@@ -1,21 +1,24 @@
 package com.tfmhntspn.subguard.repositories;
 
-import com.tfmhntspn.subguard.models.Connection;
-
-import com.google.firebase.database.DatabaseReference;
-import com.google.firebase.database.FirebaseDatabase;
-import com.google.firebase.database.ServerValue;
-import com.google.firebase.database.DataSnapshot;
-import com.google.firebase.database.DatabaseError;
-import com.google.firebase.database.Query;
-import com.google.firebase.database.ValueEventListener;
-
 import androidx.annotation.NonNull;
 
-import java.util.HashMap;
-import java.util.Map;
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.database.DataSnapshot;
+import com.google.firebase.database.DatabaseError;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.Query;
+import com.google.firebase.database.ServerValue;
+import com.google.firebase.database.ValueEventListener;
+
+import com.tfmhntspn.subguard.models.Connection;
+
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public class ConnectionRepository {
 
@@ -31,18 +34,15 @@ public class ConnectionRepository {
         void onFailure(String error);
     }
 
-
     public interface LoadRequestsCallback {
         void onSuccess(List<Connection> requests);
         void onFailure(String error);
     }
 
-
     public void sendConnectionRequest(
             String senderUid,
             String receiverUid,
-            RequestCallback callback
-    ) {
+            RequestCallback callback) {
 
         if (senderUid == null || senderUid.isEmpty()
                 || receiverUid == null || receiverUid.isEmpty()) {
@@ -51,15 +51,161 @@ public class ConnectionRepository {
             return;
         }
 
-        // Prevent users from connecting with themselves
         if (senderUid.equals(receiverUid)) {
             callback.onFailure(
-                    "You cannot send a connection request to yourself."
-            );
+                    "You cannot send a connection request to yourself.");
             return;
         }
 
-        // Generate a unique request ID
+        // Check whether these users are already connected.
+        getAcceptedConnections(
+                senderUid,
+                new LoadRequestsCallback() {
+
+                    @Override
+                    public void onSuccess(List<Connection> accepted) {
+
+                        for (Connection connection : accepted) {
+
+                            if (pairMatches(
+                                    connection,
+                                    senderUid,
+                                    receiverUid)) {
+
+                                callback.onFailure(
+                                        "You are already connected to this user.");
+                                return;
+                            }
+                        }
+
+                        // Not connected: check pending requests.
+                        checkPendingBeforeSend(
+                                senderUid,
+                                receiverUid,
+                                callback);
+                    }
+
+                    @Override
+                    public void onFailure(String error) {
+
+                        callback.onFailure(
+                                "Unable to check existing connections: "
+                                        + error);
+                    }
+                });
+    }
+
+    private void checkPendingBeforeSend(
+            String senderUid,
+            String receiverUid,
+            RequestCallback callback) {
+
+        Query outgoing = requestsRef
+                .orderByChild("senderId")
+                .equalTo(senderUid);
+
+        Query incoming = requestsRef
+                .orderByChild("receiverId")
+                .equalTo(senderUid);
+
+        final int[] completed = {0};
+        final boolean[] finished = {false};
+
+        ValueEventListener listener = new ValueEventListener() {
+
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+
+                if (finished[0]) return;
+
+                for (DataSnapshot item : snapshot.getChildren()) {
+
+                    String from = item.child("senderId")
+                            .getValue(String.class);
+
+                    String to = item.child("receiverId")
+                            .getValue(String.class);
+
+                    String status = item.child("status")
+                            .getValue(String.class);
+
+                    boolean samePair =
+                            (senderUid.equals(from)
+                                    && receiverUid.equals(to))
+                                    ||
+                                    (receiverUid.equals(from)
+                                            && senderUid.equals(to));
+
+                    if ("pending".equals(status) && samePair) {
+
+                        finished[0] = true;
+
+                        if (senderUid.equals(from)) {
+
+                            callback.onFailure(
+                                    "You already sent this user a request.");
+
+                        } else {
+
+                            callback.onFailure(
+                                    "This user already sent you a request. "
+                                            + "Check Received.");
+                        }
+
+                        return;
+                    }
+                }
+
+                completed[0]++;
+
+                if (completed[0] == 2 && !finished[0]) {
+
+                    finished[0] = true;
+
+                    createRequest(
+                            senderUid,
+                            receiverUid,
+                            callback);
+                }
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+
+                if (!finished[0]) {
+
+                    finished[0] = true;
+
+                    callback.onFailure(
+                            "Unable to check pending requests: "
+                                    + error.getMessage());
+                }
+            }
+        };
+
+        outgoing.addListenerForSingleValueEvent(listener);
+        incoming.addListenerForSingleValueEvent(listener);
+    }
+
+    private boolean pairMatches(
+            Connection connection,
+            String first,
+            String second) {
+
+        return (
+                first.equals(connection.getSenderId())
+                        && second.equals(connection.getReceiverId())
+        ) || (
+                second.equals(connection.getSenderId())
+                        && first.equals(connection.getReceiverId())
+        );
+    }
+
+    private void createRequest(
+            String senderUid,
+            String receiverUid,
+            RequestCallback callback) {
+
         DatabaseReference newRequestRef = requestsRef.push();
 
         String requestId = newRequestRef.getKey();
@@ -69,7 +215,6 @@ public class ConnectionRepository {
             return;
         }
 
-        // Prepare the request
         Map<String, Object> requestData = new HashMap<>();
 
         requestData.put("senderId", senderUid);
@@ -77,28 +222,22 @@ public class ConnectionRepository {
         requestData.put("status", "pending");
         requestData.put("createdAt", ServerValue.TIMESTAMP);
 
-        // Save to Firebase
         newRequestRef.setValue(requestData)
                 .addOnSuccessListener(unused ->
-                        callback.onSuccess(requestId)
-                )
-                .addOnFailureListener(e ->
-                        callback.onFailure(e.getMessage())
-                );
+                        callback.onSuccess(requestId))
+                .addOnFailureListener(error ->
+                        callback.onFailure(error.getMessage()));
     }
-
 
     public void getSentRequests(
             String currentUid,
-            LoadRequestsCallback callback
-    ) {
+            LoadRequestsCallback callback) {
 
         if (currentUid == null || currentUid.isEmpty()) {
             callback.onFailure("User is not signed in.");
             return;
         }
 
-        // Find requests sent by the current user
         Query query = requestsRef
                 .orderByChild("senderId")
                 .equalTo(currentUid);
@@ -108,50 +247,36 @@ public class ConnectionRepository {
 
                     @Override
                     public void onDataChange(
-                            @NonNull DataSnapshot snapshot
-                    ) {
+                            @NonNull DataSnapshot snapshot) {
 
-                        List<Connection> requests =
-                                new ArrayList<>();
+                        List<Connection> requests = new ArrayList<>();
 
-                        for (DataSnapshot requestSnapshot
-                                : snapshot.getChildren()) {
+                        for (DataSnapshot child : snapshot.getChildren()) {
 
-                            String requestId =
-                                    requestSnapshot.getKey();
+                            String requestId = child.getKey();
 
-                            String senderId = requestSnapshot
-                                    .child("senderId")
+                            String senderId = child.child("senderId")
                                     .getValue(String.class);
 
-                            String receiverId = requestSnapshot
-                                    .child("receiverId")
+                            String receiverId = child.child("receiverId")
                                     .getValue(String.class);
 
-                            String status = requestSnapshot
-                                    .child("status")
+                            String status = child.child("status")
                                     .getValue(String.class);
 
-                            if (requestId == null ||
-                                    senderId == null ||
-                                    receiverId == null ||
-                                    status == null) {
+                            if (requestId == null
+                                    || senderId == null
+                                    || receiverId == null
+                                    || !"pending".equals(status)) {
+
                                 continue;
                             }
 
-                            // Show pending requests only
-                            if (!status.equals("pending")) {
-                                continue;
-                            }
-
-                            requests.add(
-                                    new Connection(
-                                            requestId,
-                                            senderId,
-                                            receiverId,
-                                            status
-                                    )
-                            );
+                            requests.add(new Connection(
+                                    requestId,
+                                    senderId,
+                                    receiverId,
+                                    status));
                         }
 
                         callback.onSuccess(requests);
@@ -159,20 +284,17 @@ public class ConnectionRepository {
 
                     @Override
                     public void onCancelled(
-                            @NonNull DatabaseError error
-                    ) {
+                            @NonNull DatabaseError error) {
+
                         callback.onFailure(error.getMessage());
                     }
-                }
-        );
+                });
     }
-
 
     public void cancelConnectionRequest(
             String requestId,
             String currentUid,
-            RequestCallback callback
-    ) {
+            RequestCallback callback) {
 
         if (requestId == null || requestId.isEmpty()
                 || currentUid == null || currentUid.isEmpty()) {
@@ -181,20 +303,278 @@ public class ConnectionRepository {
             return;
         }
 
+        requestsRef.child(requestId)
+                .removeValue()
+                .addOnSuccessListener(unused ->
+                        callback.onSuccess(requestId))
+                .addOnFailureListener(error ->
+                        callback.onFailure(error.getMessage()));
+    }
+
+    public void getAcceptedConnections(
+            String currentUid,
+            LoadRequestsCallback callback) {
+
+        if (currentUid == null || currentUid.isEmpty()) {
+            callback.onFailure("User is not signed in.");
+            return;
+        }
+
+        List<Connection> acceptedConnections =
+                new ArrayList<>();
+
+        // Prevent duplicate users in the Connected tab.
+        Set<String> addedPeople = new HashSet<>();
+
+        final int[] completedQueries = {0};
+        final boolean[] failed = {false};
+
+        Query sentQuery = requestsRef
+                .orderByChild("senderId")
+                .equalTo(currentUid);
+
+        Query receivedQuery = requestsRef
+                .orderByChild("receiverId")
+                .equalTo(currentUid);
+
+        ValueEventListener listener = new ValueEventListener() {
+
+            @Override
+            public void onDataChange(
+                    @NonNull DataSnapshot snapshot) {
+
+                if (failed[0]) return;
+
+                collectAcceptedConnections(
+                        snapshot,
+                        acceptedConnections,
+                        addedPeople,
+                        currentUid);
+
+                completedQueries[0]++;
+
+                if (completedQueries[0] == 2) {
+                    callback.onSuccess(acceptedConnections);
+                }
+            }
+
+            @Override
+            public void onCancelled(
+                    @NonNull DatabaseError error) {
+
+                if (!failed[0]) {
+
+                    failed[0] = true;
+
+                    callback.onFailure(error.getMessage());
+                }
+            }
+        };
+
+        sentQuery.addListenerForSingleValueEvent(listener);
+        receivedQuery.addListenerForSingleValueEvent(listener);
+    }
+
+    private void collectAcceptedConnections(
+            DataSnapshot snapshot,
+            List<Connection> results,
+            Set<String> addedPeople,
+            String currentUid) {
+
+        for (DataSnapshot child : snapshot.getChildren()) {
+
+            String requestId = child.getKey();
+
+            String senderId = child.child("senderId")
+                    .getValue(String.class);
+
+            String receiverId = child.child("receiverId")
+                    .getValue(String.class);
+
+            String status = child.child("status")
+                    .getValue(String.class);
+
+            if (requestId == null
+                    || senderId == null
+                    || receiverId == null
+                    || !"accepted".equals(status)) {
+
+                continue;
+            }
+
+            String otherUid = currentUid.equals(senderId)
+                    ? receiverId
+                    : senderId;
+
+            if (addedPeople.add(otherUid)) {
+
+                results.add(new Connection(
+                        requestId,
+                        senderId,
+                        receiverId,
+                        status));
+            }
+        }
+    }
+
+    public void getReceivedRequests(
+            String currentUid,
+            LoadRequestsCallback callback) {
+
+        if (currentUid == null || currentUid.isEmpty()) {
+            callback.onFailure("Please sign in.");
+            return;
+        }
+
+        requestsRef.orderByChild("receiverId")
+                .equalTo(currentUid)
+                .addListenerForSingleValueEvent(
+                        new ValueEventListener() {
+
+                            @Override
+                            public void onDataChange(
+                                    @NonNull DataSnapshot snapshot) {
+
+                                List<Connection> requests =
+                                        new ArrayList<>();
+
+                                for (DataSnapshot child
+                                        : snapshot.getChildren()) {
+
+                                    String requestId = child.getKey();
+
+                                    String senderId = child
+                                            .child("senderId")
+                                            .getValue(String.class);
+
+                                    String receiverId = child
+                                            .child("receiverId")
+                                            .getValue(String.class);
+
+                                    String status = child
+                                            .child("status")
+                                            .getValue(String.class);
+
+                                    if (requestId == null
+                                            || senderId == null
+                                            || !currentUid.equals(receiverId)
+                                            || !"pending".equals(status)) {
+
+                                        continue;
+                                    }
+
+                                    requests.add(new Connection(
+                                            requestId,
+                                            senderId,
+                                            receiverId,
+                                            status));
+                                }
+
+                                callback.onSuccess(requests);
+                            }
+
+                            @Override
+                            public void onCancelled(
+                                    @NonNull DatabaseError error) {
+
+                                callback.onFailure(error.getMessage());
+                            }
+                        });
+    }
+
+    // =========================================================
+    // ACCEPT RECEIVED REQUEST
+    // =========================================================
+
+    public void acceptConnectionRequest(
+            String requestId,
+            String currentUid,
+            RequestCallback callback) {
+
+        respondToRequest(
+                requestId,
+                currentUid,
+                true,
+                callback);
+    }
+
+    public void declineConnectionRequest(
+            String requestId,
+            String currentUid,
+            RequestCallback callback) {
+
+        respondToRequest(
+                requestId,
+                currentUid,
+                false,
+                callback);
+    }
+
+    private void respondToRequest(
+            String requestId,
+            String currentUid,
+            boolean accept,
+            RequestCallback callback) {
+
+        if (requestId == null || requestId.isEmpty()
+                || currentUid == null || currentUid.isEmpty()) {
+
+            callback.onFailure("Invalid request.");
+            return;
+        }
+
         DatabaseReference requestRef =
                 requestsRef.child(requestId);
 
-        // Remove the request from Firebase.
-        // Security rules verify that the signed-in user
-        // is the sender and the request is still pending.
-        requestRef.removeValue()
-                .addOnSuccessListener(unused ->
-                        callback.onSuccess(requestId)
-                )
-                .addOnFailureListener(e ->
-                        callback.onFailure(e.getMessage())
-                );
+        requestRef.addListenerForSingleValueEvent(
+                new ValueEventListener() {
+
+                    @Override
+                    public void onDataChange(
+                            @NonNull DataSnapshot snapshot) {
+
+                        String receiverId = snapshot
+                                .child("receiverId")
+                                .getValue(String.class);
+
+                        String status = snapshot
+                                .child("status")
+                                .getValue(String.class);
+
+                        if (!currentUid.equals(receiverId)
+                                || !"pending".equals(status)) {
+
+                            callback.onFailure(
+                                    "Request is no longer pending.");
+                            return;
+                        }
+
+                        Task<Void> task;
+
+                        if (accept) {
+
+                            task = requestRef
+                                    .child("status")
+                                    .setValue("accepted");
+
+                        } else {
+
+                            task = requestRef.removeValue();
+                        }
+
+                        task.addOnSuccessListener(unused ->
+                                        callback.onSuccess(requestId))
+                                .addOnFailureListener(error ->
+                                        callback.onFailure(
+                                                error.getMessage()));
+                    }
+
+                    @Override
+                    public void onCancelled(
+                            @NonNull DatabaseError error) {
+
+                        callback.onFailure(error.getMessage());
+                    }
+                });
     }
-
-
 }

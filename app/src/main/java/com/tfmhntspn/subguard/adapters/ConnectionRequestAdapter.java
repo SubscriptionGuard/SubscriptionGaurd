@@ -12,6 +12,7 @@ import com.tfmhntspn.subguard.models.Connection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 
 public class ConnectionRequestAdapter
         extends RecyclerView.Adapter<ConnectionRequestAdapter.ViewHolder> {
@@ -21,7 +22,10 @@ public class ConnectionRequestAdapter
     }
 
     private final List<Connection> requests = new ArrayList<>();
+    private final List<Connection> allRequests = new ArrayList<>();
+    private String filter = "";
     private final Map<String, String> displayNames;
+    private final Map<String, String> publicIds = new java.util.HashMap<>();
     private final OnCancelClickListener cancelListener;
 
     public ConnectionRequestAdapter(
@@ -81,9 +85,45 @@ public class ConnectionRequestAdapter
     }
 
     public void updateRequests(List<Connection> newRequests) {
+        allRequests.clear();
+        allRequests.addAll(newRequests);
+        applyFilter();
+    }
+
+    public void filter(String text) {
+        filter = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
+        applyFilter();
+    }
+
+    private void applyFilter() {
         requests.clear();
-        requests.addAll(newRequests);
+        for (Connection connection : allRequests) {
+            String name = displayNames.get(connection.getReceiverId());
+            if (filter.isEmpty() || (name != null && name.toLowerCase(Locale.ROOT).contains(filter))
+                    || (publicIds.containsKey(connection.getReceiverId())
+                    && publicIds.get(connection.getReceiverId()).toLowerCase(Locale.ROOT).contains(filter))
+                    || connection.getReceiverId().toLowerCase(Locale.ROOT).contains(filter)) {
+                requests.add(connection);
+            }
+        }
         notifyDataSetChanged();
+    }
+
+    public void updateDisplayName(String uid, String name) {
+
+        if (uid == null || name == null) {
+            return;
+        }
+
+        displayNames.put(uid, name);
+        applyFilter();
+    }
+
+    public void updateProfile(String uid, String name, String publicId) {
+        if (uid == null) return;
+        displayNames.put(uid, name == null ? "Unknown User" : name);
+        publicIds.put(uid, publicId == null ? "" : publicId);
+        applyFilter();
     }
 
     private String getInitials(String name) {

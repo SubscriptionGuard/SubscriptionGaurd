@@ -5,6 +5,8 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -27,8 +29,10 @@ import com.google.firebase.database.ValueEventListener;
 import com.tfmhntspn.subguard.R;
 import com.tfmhntspn.subguard.databinding.FragmentAddRoommateBinding;
 import com.tfmhntspn.subguard.adapters.ConnectionRequestAdapter;
+import com.tfmhntspn.subguard.adapters.ConnectionPersonAdapter;
 import com.tfmhntspn.subguard.repositories.ConnectionRepository;
 import com.tfmhntspn.subguard.models.Connection;
+import com.tfmhntspn.subguard.repositories.PublicProfileRepository;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -40,6 +44,9 @@ public class AddRoommateFragment extends Fragment {
     private FragmentAddRoommateBinding binding;
     private ConnectionRequestAdapter requestAdapter;
     private ConnectionRepository connectionRepository;
+    private ConnectionPersonAdapter connectedAdapter;
+    private ConnectionPersonAdapter receivedAdapter;
+    private String selectedTab = "connected";
 
     @Nullable
     @Override
@@ -54,6 +61,36 @@ public class AddRoommateFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
 
         connectionRepository = new ConnectionRepository();
+
+        FirebaseUser signedInUser = FirebaseAuth.getInstance().getCurrentUser();
+        String myUid = signedInUser == null ? "" : signedInUser.getUid();
+        connectedAdapter = new ConnectionPersonAdapter(myUid, false, null,
+                this::updateConnectionEmptyStates);
+        receivedAdapter = new ConnectionPersonAdapter(myUid, true,
+                new ConnectionPersonAdapter.ActionListener() {
+                    @Override
+                    public void onAccept(Connection connection) {
+                        respondToRequest(connection, true);
+                    }
+
+                    @Override
+                    public void onDecline(Connection connection) {
+                        respondToRequest(connection, false);
+                    }
+                }, this::updateConnectionEmptyStates);
+
+        binding.rvConnectedUsers.setLayoutManager(new LinearLayoutManager(requireContext()));
+        binding.rvConnectedUsers.setAdapter(connectedAdapter);
+        binding.rvConnectedUsers.setNestedScrollingEnabled(false);
+        binding.rvReceivedRequests.setLayoutManager(new LinearLayoutManager(requireContext()));
+        binding.rvReceivedRequests.setAdapter(receivedAdapter);
+        binding.rvReceivedRequests.setNestedScrollingEnabled(false);
+
+        binding.btnConnectedTab.setOnClickListener(v -> switchTab("connected"));
+
+        binding.btnReceivedTab.setOnClickListener(v -> switchTab("received"));
+
+        binding.btnSentTab.setOnClickListener(v -> switchTab("sent"));
 
         binding.rvSentRequests.setLayoutManager(
                 new LinearLayoutManager(requireContext())
@@ -101,7 +138,8 @@ public class AddRoommateFragment extends Fragment {
                                 @Override
                                 public void onFailure(String error) {
 
-                                    if (binding == null || !isAdded()) return;
+                                    if (binding == null || !isAdded())
+                                        return;
 
                                     Toast.makeText(
                                             requireContext(),
@@ -121,6 +159,28 @@ public class AddRoommateFragment extends Fragment {
         loadYourPublicId();
 
         loadSentRequests(requestAdapter, connectionRepository);
+
+        binding.etSearchConnections.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                String search = s.toString();
+                connectedAdapter.filter(search);
+                receivedAdapter.filter(search);
+                requestAdapter.filter(search);
+                updateConnectionEmptyStates();
+                updateEmptyState(requestAdapter);
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+
+        switchTab("connected");
 
 
         binding.btnBack.setOnClickListener(v ->
@@ -310,6 +370,25 @@ public class AddRoommateFragment extends Fragment {
 
                         adapter.updateRequests(requests);
                         updateEmptyState(adapter);
+                        PublicProfileRepository profileRepository =
+                                new PublicProfileRepository();
+
+                        for (Connection connection : requests) {
+
+                            String otherUid = connection.getReceiverId();
+
+                            profileRepository.load(
+                                    otherUid,
+                                    (uid, name, publicId) -> {
+
+                                        if (binding == null || !isAdded()) {
+                                            return;
+                                        }
+
+                                        adapter.updateProfile(uid, name, publicId);
+                                    }
+                            );
+                        }
                     }
 
                     @Override
@@ -326,7 +405,6 @@ public class AddRoommateFragment extends Fragment {
                 }
         );
     }
-
 
 
     private void loadYourPublicId() {
@@ -426,6 +504,153 @@ public class AddRoommateFragment extends Fragment {
                     }
                 }
         );
+    }
+
+    private void switchTab(String selectedTab) {
+
+        if (binding == null) return;
+
+        this.selectedTab = selectedTab;
+        if (connectedAdapter != null && receivedAdapter != null && requestAdapter != null) {
+            if ("connected".equals(selectedTab)) loadConnected();
+            else if ("received".equals(selectedTab)) loadReceived();
+            else loadSentRequests(requestAdapter, connectionRepository);
+        }
+
+        boolean connected = selectedTab.equals("connected");
+        boolean received = selectedTab.equals("received");
+        boolean sent = selectedTab.equals("sent");
+
+        // Show the selected content
+        binding.layoutConnectedTab.setVisibility(
+                connected ? View.VISIBLE : View.GONE);
+
+        binding.layoutReceivedTab.setVisibility(
+                received ? View.VISIBLE : View.GONE);
+
+        binding.layoutSentTab.setVisibility(
+                sent ? View.VISIBLE : View.GONE);
+
+        // Selected tab background
+        binding.btnConnectedTab.setBackgroundResource(
+                connected ? R.drawable.bg_pill_green
+                        : R.drawable.bg_pill_elevated);
+
+        binding.btnReceivedTab.setBackgroundResource(
+                received ? R.drawable.bg_pill_green
+                        : R.drawable.bg_pill_elevated);
+
+        binding.btnSentTab.setBackgroundResource(
+                sent ? R.drawable.bg_pill_green
+                        : R.drawable.bg_pill_elevated);
+
+        // Selected tab text
+        int selectedColor = androidx.core.content.ContextCompat.getColor(
+                requireContext(), R.color.accent_green_text);
+
+        int normalColor = androidx.core.content.ContextCompat.getColor(
+                requireContext(), R.color.text_secondary);
+
+        binding.btnConnectedTab.setTextColor(
+                connected ? selectedColor : normalColor);
+
+        binding.btnReceivedTab.setTextColor(
+                received ? selectedColor : normalColor);
+
+        binding.btnSentTab.setTextColor(
+                sent ? selectedColor : normalColor);
+
+        // Update search hint
+        binding.etSearchConnections.setHint(
+                connected ? "Search connections..."
+                        : received ? "Search received requests..."
+                          : "Search sent requests...");
+    }
+
+    private void loadConnected() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) return;
+        connectionRepository.getAcceptedConnections(user.getUid(),
+                new ConnectionRepository.LoadRequestsCallback() {
+                    @Override
+                    public void onSuccess(List<Connection> connections) {
+                        if (binding == null || !isAdded()) return;
+                        connectedAdapter.setConnections(connections);
+                    }
+
+                    @Override
+                    public void onFailure(String error) {
+                        showError("Unable to load connections: " + error);
+                    }
+                });
+    }
+
+    private void loadReceived() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) return;
+        connectionRepository.getReceivedRequests(user.getUid(),
+                new ConnectionRepository.LoadRequestsCallback() {
+                    @Override
+                    public void onSuccess(List<Connection> requests) {
+                        if (binding == null || !isAdded()) return;
+                        receivedAdapter.setConnections(requests);
+                    }
+
+                    @Override
+                    public void onFailure(String error) {
+                        showError("Unable to load received requests: " + error);
+                    }
+                });
+    }
+
+    private void respondToRequest(Connection connection, boolean accept) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) return;
+        ConnectionRepository.RequestCallback callback = new ConnectionRepository.RequestCallback() {
+            @Override
+            public void onSuccess(String requestId) {
+                if (binding == null || !isAdded()) return;
+                Toast.makeText(requireContext(), accept ? "Connection accepted" : "Request declined",
+                        Toast.LENGTH_SHORT).show();
+                loadReceived();
+                loadConnected();
+            }
+
+            @Override
+            public void onFailure(String error) {
+                showError("Unable to update request: " + error);
+            }
+        };
+        if (accept) connectionRepository.acceptConnectionRequest(connection.getConnectionId(),
+                user.getUid(), callback);
+        else connectionRepository.declineConnectionRequest(connection.getConnectionId(),
+                user.getUid(), callback);
+    }
+
+    private void updateConnectionEmptyStates() {
+        if (binding == null || connectedAdapter == null || receivedAdapter == null) return;
+        boolean connectedEmpty = connectedAdapter.getItemCount() == 0;
+        binding.tvNoConnections.setVisibility(connectedEmpty ? View.VISIBLE : View.GONE);
+        binding.rvConnectedUsers.setVisibility(connectedEmpty ? View.GONE : View.VISIBLE);
+        boolean receivedEmpty = receivedAdapter.getItemCount() == 0;
+        binding.tvNoReceivedRequests.setVisibility(receivedEmpty ? View.VISIBLE : View.GONE);
+        binding.rvReceivedRequests.setVisibility(receivedEmpty ? View.GONE : View.VISIBLE);
+    }
+
+    private void showError(String error) {
+        if (binding != null && isAdded()) {
+            Toast.makeText(requireContext(), error, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (binding != null && connectedAdapter != null && receivedAdapter != null) {
+            loadConnected();
+            loadReceived();
+            if (requestAdapter != null) loadSentRequests(requestAdapter, connectionRepository);
+        }
     }
 
 

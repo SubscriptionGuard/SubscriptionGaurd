@@ -28,6 +28,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.GoogleAuthProvider;
 import com.tfmhntspn.subguard.R;
 import com.tfmhntspn.subguard.databinding.FragmentLoginBinding;
+import com.tfmhntspn.subguard.repositories.PublicProfileRepository;
 
 import java.util.concurrent.Executors;
 
@@ -75,6 +76,7 @@ public class LoginFragment extends Fragment {
                                     .remove(HomeFragment.KEY_CUSTOM_NAME)
                                     .apply();
                             Toast.makeText(requireContext(), "Login Successful", Toast.LENGTH_SHORT).show();
+                            new PublicProfileRepository().publishCurrentUser();
                             NavHostFragment.findNavController(this)
                                     .navigate(R.id.action_loginFragment_to_homeFragment);
                         } else {
@@ -159,6 +161,7 @@ public class LoginFragment extends Fragment {
                                 .edit()
                                 .remove(HomeFragment.KEY_CUSTOM_NAME)
                                 .apply();
+                        new PublicProfileRepository().publishCurrentUser();
                         NavHostFragment.findNavController(this)
                                 .navigate(R.id.action_loginFragment_to_homeFragment);
                     } else {
