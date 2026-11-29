@@ -38,8 +38,10 @@ import com.tfmhntspn.subguard.repositories.UserRepository;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.List;
+import java.util.Set;
 
 public class AddRoommateFragment extends Fragment {
 
@@ -47,6 +49,9 @@ public class AddRoommateFragment extends Fragment {
     private ConnectionRequestAdapter requestAdapter;
     private ConnectionRepository connectionRepository;
     private UserRepository userRepository;
+    private final PublicProfileRepository profileRepository = new PublicProfileRepository();
+    private final Set<String> loadedSentProfiles = new HashSet<>();
+    private ConnectionRepository.ListenerHandle connectionsHandle;
     private ConnectionPersonAdapter connectedAdapter;
     private ConnectionPersonAdapter receivedAdapter;
     private String selectedTab = "connected";
@@ -132,11 +137,6 @@ public class AddRoommateFragment extends Fragment {
                                             "Connection request cancelled.",
                                             Toast.LENGTH_SHORT
                                     ).show();
-
-                                    loadSentRequests(
-                                            requestAdapter,
-                                            connectionRepository
-                                    );
                                 }
 
                                 @Override
@@ -161,8 +161,6 @@ public class AddRoommateFragment extends Fragment {
         updateEmptyState(requestAdapter);
 
         loadYourPublicId();
-
-        loadSentRequests(requestAdapter, connectionRepository);
 
         binding.etSearchConnections.addTextChangedListener(new TextWatcher() {
             @Override
@@ -294,7 +292,6 @@ public class AddRoommateFragment extends Fragment {
 
                                             // Clear input after successful saving
                                             binding.etConnectionId.setText("");
-                                            loadSentRequests(requestAdapter, connectionRepository);
                                         }
 
                                         @Override
@@ -349,65 +346,57 @@ public class AddRoommateFragment extends Fragment {
     }
 
 
-    private void loadSentRequests(
-            ConnectionRequestAdapter adapter,
-            ConnectionRepository repository
-    ) {
+    private void startObservingConnections() {
+        stopObservingConnections();
 
-        FirebaseUser user =
-                FirebaseAuth.getInstance().getCurrentUser();
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null || binding == null) return;
 
-        if (user == null) {
-            adapter.updateRequests(new ArrayList<>());
-            updateEmptyState(adapter);
-            return;
-        }
-
-        repository.getSentRequests(
+        connectionsHandle = connectionRepository.observeConnections(
                 user.getUid(),
-                new ConnectionRepository.LoadRequestsCallback() {
-
+                new ConnectionRepository.ConnectionsObserver() {
                     @Override
-                    public void onSuccess(List<Connection> requests) {
+                    public void onUpdate(
+                            List<Connection> connected,
+                            List<Connection> received,
+                            List<Connection> sent) {
 
                         if (binding == null || !isAdded()) return;
 
-                        adapter.updateRequests(requests);
-                        updateEmptyState(adapter);
-                        PublicProfileRepository profileRepository =
-                                new PublicProfileRepository();
+                        connectedAdapter.setConnections(connected);
+                        receivedAdapter.setConnections(received);
+                        requestAdapter.updateRequests(sent);
+                        updateConnectionEmptyStates();
+                        updateEmptyState(requestAdapter);
 
-                        for (Connection connection : requests) {
-
+                        for (Connection connection : sent) {
                             String otherUid = connection.getReceiverId();
-
-                            profileRepository.load(
-                                    otherUid,
-                                    (uid, name, publicId) -> {
-
-                                        if (binding == null || !isAdded()) {
-                                            return;
+                            if (otherUid != null && loadedSentProfiles.add(otherUid)) {
+                                profileRepository.load(
+                                        otherUid,
+                                        (uid, name, publicId) -> {
+                                            if (binding == null || !isAdded()) return;
+                                            requestAdapter.updateProfile(uid, name, publicId);
+                                            updateEmptyState(requestAdapter);
                                         }
-
-                                        adapter.updateProfile(uid, name, publicId);
-                                    }
-                            );
+                                );
+                            }
                         }
                     }
 
                     @Override
                     public void onFailure(String error) {
-
-                        if (binding == null || !isAdded()) return;
-
-                        Toast.makeText(
-                                requireContext(),
-                                "Unable to load sent requests: " + error,
-                                Toast.LENGTH_LONG
-                        ).show();
+                        showError("Unable to sync connections: " + error);
                     }
                 }
         );
+    }
+
+    private void stopObservingConnections() {
+        if (connectionsHandle != null) {
+            connectionsHandle.remove();
+            connectionsHandle = null;
+        }
     }
 
 
@@ -512,11 +501,6 @@ public class AddRoommateFragment extends Fragment {
         if (binding == null) return;
 
         this.selectedTab = selectedTab;
-        if (connectedAdapter != null && receivedAdapter != null && requestAdapter != null) {
-            if ("connected".equals(selectedTab)) loadConnected();
-            else if ("received".equals(selectedTab)) loadReceived();
-            else loadSentRequests(requestAdapter, connectionRepository);
-        }
 
         boolean connected = selectedTab.equals("connected");
         boolean received = selectedTab.equals("received");
@@ -568,42 +552,6 @@ public class AddRoommateFragment extends Fragment {
                           : "Search sent requests...");
     }
 
-    private void loadConnected() {
-        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-        if (user == null) return;
-        connectionRepository.getAcceptedConnections(user.getUid(),
-                new ConnectionRepository.LoadRequestsCallback() {
-                    @Override
-                    public void onSuccess(List<Connection> connections) {
-                        if (binding == null || !isAdded()) return;
-                        connectedAdapter.setConnections(connections);
-                    }
-
-                    @Override
-                    public void onFailure(String error) {
-                        showError("Unable to load connections: " + error);
-                    }
-                });
-    }
-
-    private void loadReceived() {
-        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-        if (user == null) return;
-        connectionRepository.getReceivedRequests(user.getUid(),
-                new ConnectionRepository.LoadRequestsCallback() {
-                    @Override
-                    public void onSuccess(List<Connection> requests) {
-                        if (binding == null || !isAdded()) return;
-                        receivedAdapter.setConnections(requests);
-                    }
-
-                    @Override
-                    public void onFailure(String error) {
-                        showError("Unable to load received requests: " + error);
-                    }
-                });
-    }
-
     private void respondToRequest(Connection connection, boolean accept) {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (user == null) return;
@@ -613,8 +561,6 @@ public class AddRoommateFragment extends Fragment {
                 if (binding == null || !isAdded()) return;
                 Toast.makeText(requireContext(), accept ? "Connection accepted" : "Request declined",
                         Toast.LENGTH_SHORT).show();
-                loadReceived();
-                loadConnected();
             }
 
             @Override
@@ -657,7 +603,6 @@ public class AddRoommateFragment extends Fragment {
                                 "Connection removed",
                                 Toast.LENGTH_SHORT
                         ).show();
-                        loadConnected();
                     }
 
                     @Override
@@ -685,19 +630,21 @@ public class AddRoommateFragment extends Fragment {
     }
 
     @Override
-    public void onResume() {
-        super.onResume();
-        if (binding != null && connectedAdapter != null && receivedAdapter != null) {
-            loadConnected();
-            loadReceived();
-            if (requestAdapter != null) loadSentRequests(requestAdapter, connectionRepository);
-        }
+    public void onStart() {
+        super.onStart();
+        startObservingConnections();
     }
 
+    @Override
+    public void onStop() {
+        super.onStop();
+        stopObservingConnections();
+    }
 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        stopObservingConnections();
         binding = null;
     }
 }

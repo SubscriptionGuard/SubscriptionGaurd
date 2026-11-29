@@ -35,6 +35,8 @@ public class GroupDetailsFragment extends Fragment {
     private final PublicProfileRepository profiles = new PublicProfileRepository();
     private final ConnectionRepository connections = new ConnectionRepository();
     private GroupRepository.Group group;
+    private GroupRepository.ListenerHandle groupHandle;
+    private boolean deleting = false;
     private String groupId;
     private String myUid;
 
@@ -61,11 +63,24 @@ public class GroupDetailsFragment extends Fragment {
         binding.btnRenameGroup.setOnClickListener(v -> rename());
         binding.btnDeleteGroup.setOnClickListener(v -> delete());
         binding.btnShareGroupSubscription.setOnClickListener(v -> share());
-        refresh();
     }
 
-    private void refresh() {
-        groups.get(groupId, new GroupRepository.GroupCallback() {
+    @Override
+    public void onStart() {
+        super.onStart();
+        startObservingGroup();
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        stopObservingGroup();
+    }
+
+    private void startObservingGroup() {
+        stopObservingGroup();
+        if (binding == null || groupId == null || groupId.isEmpty()) return;
+        groupHandle = groups.observeGroup(groupId, new GroupRepository.GroupCallback() {
             @Override
             public void loaded(GroupRepository.Group result) {
                 if (binding == null) return;
@@ -78,9 +93,18 @@ public class GroupDetailsFragment extends Fragment {
 
             @Override
             public void failed(String error) {
-                toast(error);
+                if (!deleting) {
+                    toast(error);
+                }
             }
         });
+    }
+
+    private void stopObservingGroup() {
+        if (groupHandle != null) {
+            groupHandle.remove();
+            groupHandle = null;
+        }
     }
 
     private void addMemberRow(String uid) {
@@ -160,19 +184,17 @@ public class GroupDetailsFragment extends Fragment {
                     int count = 0;
                     for (boolean selected : checked) if (selected) count++;
                     if (count == 0) return;
-                    int[] remaining = {count};
                     for (int i = 0; i < checked.length; i++)
                         if (checked[i]) {
                             groups.setMember(groupId, ids.get(i), true, new GroupRepository.Callback() {
                                 @Override
                                 public void success() {
-                                    if (--remaining[0] == 0) refresh();
+                                    // Live listener updates the UI automatically.
                                 }
 
                                 @Override
                                 public void failure(String error) {
                                     toast(error);
-                                    if (--remaining[0] == 0) refresh();
                                 }
                             });
                         }
@@ -195,19 +217,23 @@ public class GroupDetailsFragment extends Fragment {
         new AlertDialog.Builder(requireContext()).setTitle("Delete " + group.name + "?")
                 .setMessage("This removes the group list. Existing shared bills remain in Splits.")
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Delete", (d, w) -> groups.delete(groupId,
-                        new GroupRepository.Callback() {
-                            @Override
-                            public void success() {
-                                if (binding != null) NavHostFragment.findNavController(
-                                        GroupDetailsFragment.this).navigateUp();
-                            }
+                .setPositiveButton("Delete", (d, w) -> {
+                    deleting = true;
+                    groups.delete(groupId,
+                            new GroupRepository.Callback() {
+                                @Override
+                                public void success() {
+                                    if (binding != null) NavHostFragment.findNavController(
+                                            GroupDetailsFragment.this).navigateUp();
+                                }
 
-                            @Override
-                            public void failure(String error) {
-                                toast(error);
-                            }
-                        })).show();
+                                @Override
+                                public void failure(String error) {
+                                    deleting = false;
+                                    toast(error);
+                                }
+                            });
+                }).show();
     }
 
     private void share() {
@@ -223,7 +249,6 @@ public class GroupDetailsFragment extends Fragment {
             @Override
             public void success() {
                 toast(message);
-                refresh();
             }
 
             @Override
@@ -244,6 +269,7 @@ public class GroupDetailsFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        stopObservingGroup();
         binding = null;
     }
 }

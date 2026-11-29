@@ -39,6 +39,136 @@ public class ConnectionRepository {
         void onFailure(String error);
     }
 
+    public interface ListenerHandle {
+        void remove();
+    }
+
+    public interface ConnectionsObserver {
+        void onUpdate(
+                List<Connection> connected,
+                List<Connection> received,
+                List<Connection> sent);
+
+        void onFailure(String error);
+    }
+
+    public ListenerHandle observeConnections(
+            String currentUid,
+            ConnectionsObserver observer) {
+
+        if (currentUid == null || currentUid.isEmpty()) {
+            observer.onFailure("User is not signed in.");
+            return () -> {};
+        }
+
+        Query outgoingQuery = requestsRef
+                .orderByChild("senderId")
+                .equalTo(currentUid);
+
+        Query incomingQuery = requestsRef
+                .orderByChild("receiverId")
+                .equalTo(currentUid);
+
+        final DataSnapshot[] latestOutgoing = {null};
+        final DataSnapshot[] latestIncoming = {null};
+        final boolean[] removed = {false};
+
+        Runnable emit = () -> {
+            if (removed[0] || latestOutgoing[0] == null || latestIncoming[0] == null) {
+                return;
+            }
+
+            List<Connection> connected = new ArrayList<>();
+            List<Connection> received = new ArrayList<>();
+            List<Connection> sent = new ArrayList<>();
+            Set<String> addedConnected = new HashSet<>();
+
+            for (DataSnapshot child : latestOutgoing[0].getChildren()) {
+                String requestId = child.getKey();
+                String senderId = child.child("senderId").getValue(String.class);
+                String receiverId = child.child("receiverId").getValue(String.class);
+                String status = child.child("status").getValue(String.class);
+
+                if (requestId == null || senderId == null || receiverId == null || status == null) {
+                    continue;
+                }
+
+                if ("pending".equals(status) && currentUid.equals(senderId)) {
+                    sent.add(new Connection(requestId, senderId, receiverId, status));
+                } else if ("accepted".equals(status)) {
+                    String otherUid = currentUid.equals(senderId) ? receiverId : senderId;
+                    if (addedConnected.add(otherUid)) {
+                        connected.add(new Connection(requestId, senderId, receiverId, status));
+                    }
+                }
+            }
+
+            for (DataSnapshot child : latestIncoming[0].getChildren()) {
+                String requestId = child.getKey();
+                String senderId = child.child("senderId").getValue(String.class);
+                String receiverId = child.child("receiverId").getValue(String.class);
+                String status = child.child("status").getValue(String.class);
+
+                if (requestId == null || senderId == null || receiverId == null || status == null) {
+                    continue;
+                }
+
+                if ("pending".equals(status) && currentUid.equals(receiverId)) {
+                    received.add(new Connection(requestId, senderId, receiverId, status));
+                } else if ("accepted".equals(status)) {
+                    String otherUid = currentUid.equals(senderId) ? receiverId : senderId;
+                    if (addedConnected.add(otherUid)) {
+                        connected.add(new Connection(requestId, senderId, receiverId, status));
+                    }
+                }
+            }
+
+            observer.onUpdate(connected, received, sent);
+        };
+
+        ValueEventListener outgoingListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (removed[0]) return;
+                latestOutgoing[0] = snapshot;
+                emit.run();
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                if (!removed[0]) {
+                    observer.onFailure(error.getMessage());
+                }
+            }
+        };
+
+        ValueEventListener incomingListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (removed[0]) return;
+                latestIncoming[0] = snapshot;
+                emit.run();
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                if (!removed[0]) {
+                    observer.onFailure(error.getMessage());
+                }
+            }
+        };
+
+        outgoingQuery.addValueEventListener(outgoingListener);
+        incomingQuery.addValueEventListener(incomingListener);
+
+        return () -> {
+            if (removed[0]) return;
+            removed[0] = true;
+            outgoingQuery.removeEventListener(outgoingListener);
+            incomingQuery.removeEventListener(incomingListener);
+        };
+    }
+
     public void sendConnectionRequest(
             String senderUid,
             String receiverUid,

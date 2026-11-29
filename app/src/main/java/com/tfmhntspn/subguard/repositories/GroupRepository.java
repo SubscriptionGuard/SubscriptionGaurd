@@ -54,6 +54,96 @@ public class GroupRepository {
         void failed(String error);
     }
 
+    public interface ListenerHandle {
+        void remove();
+    }
+
+    public ListenerHandle observeGroup(String groupId, GroupCallback callback) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null || groupId == null || groupId.isEmpty()) {
+            callback.failed("Please sign in and select a group.");
+            return () -> {};
+        }
+        DatabaseReference ref = groupsRef.child(user.getUid()).child(groupId);
+        boolean[] removed = {false};
+        ValueEventListener listener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (removed[0]) return;
+                String name = snapshot.child("name").getValue(String.class);
+                if (name == null) {
+                    callback.failed("Group not found.");
+                    return;
+                }
+                Group group = new Group(groupId, name);
+                for (DataSnapshot member : snapshot.child("members").getChildren()) {
+                    if (Boolean.TRUE.equals(member.getValue(Boolean.class))
+                            && member.getKey() != null) {
+                        group.members.add(member.getKey());
+                    }
+                }
+                callback.loaded(group);
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                if (!removed[0]) {
+                    callback.failed(error.getMessage());
+                }
+            }
+        };
+        ref.addValueEventListener(listener);
+        return () -> {
+            if (removed[0]) return;
+            removed[0] = true;
+            ref.removeEventListener(listener);
+        };
+    }
+
+    public ListenerHandle observeList(LoadCallback callback) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) {
+            callback.failed("Please sign in.");
+            return () -> {};
+        }
+        DatabaseReference ref = groupsRef.child(user.getUid());
+        boolean[] removed = {false};
+        ValueEventListener listener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (removed[0]) return;
+                List<Group> groups = new ArrayList<>();
+                for (DataSnapshot groupSnapshot : snapshot.getChildren()) {
+                    String groupId = groupSnapshot.getKey();
+                    String name = groupSnapshot.child("name").getValue(String.class);
+                    if (groupId == null || name == null) continue;
+                    Group group = new Group(groupId, name);
+                    for (DataSnapshot member : groupSnapshot.child("members").getChildren()) {
+                        if (Boolean.TRUE.equals(member.getValue(Boolean.class))
+                                && member.getKey() != null) {
+                            group.members.add(member.getKey());
+                        }
+                    }
+                    groups.add(group);
+                }
+                callback.loaded(groups);
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                if (!removed[0]) {
+                    callback.failed(error.getMessage());
+                }
+            }
+        };
+        ref.addValueEventListener(listener);
+        return () -> {
+            if (removed[0]) return;
+            removed[0] = true;
+            ref.removeEventListener(listener);
+        };
+    }
+
     public void get(String groupId, GroupCallback callback) {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (user == null || groupId == null || groupId.isEmpty()) {

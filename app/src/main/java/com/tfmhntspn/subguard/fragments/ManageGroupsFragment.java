@@ -42,6 +42,8 @@ public class ManageGroupsFragment extends Fragment {
     private final PublicProfileRepository profileRepository =
             new PublicProfileRepository();
 
+    private GroupRepository.ListenerHandle groupsHandle;
+
     @Nullable
     @Override
     public View onCreateView(
@@ -70,22 +72,28 @@ public class ManageGroupsFragment extends Fragment {
 
         binding.btnCreateGroup.setOnClickListener(v ->
                 showCreateGroupDialog());
-
-        loadGroups();
     }
 
     @Override
-    public void onResume() {
-        super.onResume();
-        if (binding != null) loadGroups();
+    public void onStart() {
+        super.onStart();
+        startObservingGroups();
     }
 
-    private void loadGroups() {
+    @Override
+    public void onStop() {
+        super.onStop();
+        stopObservingGroups();
+    }
+
+    private void startObservingGroups() {
+        stopObservingGroups();
+        if (binding == null) return;
 
         binding.tvNoGroups.setText("Loading groups...");
         binding.tvNoGroups.setVisibility(View.VISIBLE);
 
-        groupRepository.list(new GroupRepository.LoadCallback() {
+        groupsHandle = groupRepository.observeList(new GroupRepository.LoadCallback() {
 
             @Override
             public void loaded(List<GroupRepository.Group> groups) {
@@ -116,10 +124,18 @@ public class ManageGroupsFragment extends Fragment {
 
                 if (binding == null) return;
 
+                binding.tvNoGroups.setVisibility(View.VISIBLE);
                 binding.tvNoGroups.setText(
                         "Unable to load groups: " + error);
             }
         });
+    }
+
+    private void stopObservingGroups() {
+        if (groupsHandle != null) {
+            groupsHandle.remove();
+            groupsHandle = null;
+        }
     }
 
     private void addGroupCard(GroupRepository.Group group) {
@@ -372,7 +388,6 @@ public class ManageGroupsFragment extends Fragment {
                         if (binding == null || !isAdded()) return;
 
                         toast("Group created successfully!");
-                        loadGroups();
                     }
 
                     @Override
@@ -473,7 +488,6 @@ public class ManageGroupsFragment extends Fragment {
                                     if (binding == null || !isAdded()) return;
 
                                     toast("Group deleted.");
-                                    loadGroups();
                                 }
 
                                 @Override
@@ -509,6 +523,7 @@ public class ManageGroupsFragment extends Fragment {
     public void onDestroyView() {
 
         super.onDestroyView();
+        stopObservingGroups();
         binding = null;
     }
 }

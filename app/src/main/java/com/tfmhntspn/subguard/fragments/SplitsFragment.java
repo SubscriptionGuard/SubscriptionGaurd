@@ -32,6 +32,7 @@ public class SplitsFragment extends Fragment {
             new UserRepository();
 
     private String myUid;
+    private SharedBillRepository.ListenerHandle billsHandle;
 
     @Nullable
     @Override
@@ -73,16 +74,17 @@ public class SplitsFragment extends Fragment {
         binding.btnHouseholdSettings.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigate(
                         R.id.action_splitsFragment_to_householdSettingsFragment));
-
-        refresh();
     }
 
-    private void refresh() {
+    private void startObservingBills() {
+        stopObservingBills();
+
+        if (binding == null || myUid == null) return;
 
         binding.tvNoSharedBills.setText(
                 "Loading shared subscriptions...");
 
-        bills.listMyBills(new SharedBillRepository.ListCallback() {
+        billsHandle = bills.observeMyBills(new SharedBillRepository.ListCallback() {
 
             @Override
             public void loaded(List<SharedBillRepository.Bill> records) {
@@ -106,11 +108,19 @@ public class SplitsFragment extends Fragment {
             public void failed(String error) {
 
                 if (binding != null) {
+                    binding.tvNoSharedBills.setVisibility(View.VISIBLE);
                     binding.tvNoSharedBills.setText(
                             "Unable to load bills: " + error);
                 }
             }
         });
+    }
+
+    private void stopObservingBills() {
+        if (billsHandle != null) {
+            billsHandle.remove();
+            billsHandle = null;
+        }
     }
 
     private void addBill(SharedBillRepository.Bill bill) {
@@ -294,9 +304,6 @@ public class SplitsFragment extends Fragment {
                                             Toast.LENGTH_SHORT
                                     ).show();
                                 }
-                                if (binding != null) {
-                                    refresh();
-                                }
                             }
 
                             @Override
@@ -342,10 +349,7 @@ public class SplitsFragment extends Fragment {
 
             @Override
             public void success() {
-
-                if (binding != null) {
-                    refresh();
-                }
+                // Live listener automatically updates the UI.
             }
 
             @Override
@@ -488,19 +492,24 @@ public class SplitsFragment extends Fragment {
     }
 
     @Override
-    public void onResume() {
+    public void onStart() {
 
-        super.onResume();
+        super.onStart();
+        startObservingBills();
+    }
 
-        if (binding != null && myUid != null) {
-            refresh();
-        }
+    @Override
+    public void onStop() {
+
+        super.onStop();
+        stopObservingBills();
     }
 
     @Override
     public void onDestroyView() {
 
         super.onDestroyView();
+        stopObservingBills();
         binding = null;
     }
 }

@@ -13,9 +13,13 @@ import com.google.firebase.database.ValueEventListener;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class SharedBillRepository {
 
@@ -32,6 +36,10 @@ public class SharedBillRepository {
         void loaded(List<Bill> bills);
 
         void failed(String error);
+    }
+
+    public interface ListenerHandle {
+        void remove();
     }
 
     public static class Bill {
@@ -446,6 +454,139 @@ public class SharedBillRepository {
                                 callback.failed(error.getMessage());
                             }
                         });
+    }
+
+    public ListenerHandle observeMyBills(ListCallback callback) {
+
+        FirebaseUser user =
+                FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user == null) {
+            callback.failed("Please sign in.");
+            return () -> {};
+        }
+
+        DatabaseReference userBillsRef = root.child("userBills").child(user.getUid());
+        Map<String, ValueEventListener> billListeners = new HashMap<>();
+        Map<String, Bill> currentBills = new LinkedHashMap<>();
+        Set<String> pendingInitial = new HashSet<>();
+        boolean[] removed = {false};
+
+        Runnable emit = () -> {
+            if (!removed[0] && pendingInitial.isEmpty()) {
+                callback.loaded(new ArrayList<>(currentBills.values()));
+            }
+        };
+
+        ValueEventListener indexListener = new ValueEventListener() {
+
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (removed[0]) return;
+
+                Set<String> activeIds = new LinkedHashSet<>();
+                for (DataSnapshot child : snapshot.getChildren()) {
+                    if (Boolean.TRUE.equals(child.getValue(Boolean.class))
+                            && child.getKey() != null) {
+                        activeIds.add(child.getKey());
+                    }
+                }
+
+                // Detach listeners for bills no longer in userBills
+                Iterator<Map.Entry<String, ValueEventListener>> it =
+                        billListeners.entrySet().iterator();
+                while (it.hasNext()) {
+                    Map.Entry<String, ValueEventListener> entry = it.next();
+                    String billId = entry.getKey();
+                    if (!activeIds.contains(billId)) {
+                        root.child("sharedBills").child(billId)
+                                .removeEventListener(entry.getValue());
+                        it.remove();
+                        currentBills.remove(billId);
+                        pendingInitial.remove(billId);
+                    }
+                }
+
+                if (activeIds.isEmpty()) {
+                    currentBills.clear();
+                    pendingInitial.clear();
+                    callback.loaded(new ArrayList<>());
+                    return;
+                }
+
+                // Preserve active ordering and attach listeners for newly added bills
+                Map<String, Bill> reordered = new LinkedHashMap<>();
+                for (String billId : activeIds) {
+                    if (currentBills.containsKey(billId)) {
+                        reordered.put(billId, currentBills.get(billId));
+                    }
+                }
+                currentBills.clear();
+                currentBills.putAll(reordered);
+
+                for (String billId : activeIds) {
+                    if (billListeners.containsKey(billId)) continue;
+
+                    pendingInitial.add(billId);
+                    ValueEventListener billListener = new ValueEventListener() {
+                        @Override
+                        public void onDataChange(@NonNull DataSnapshot billSnapshot) {
+                            if (removed[0]) return;
+                            pendingInitial.remove(billId);
+                            if (billSnapshot.exists()) {
+                                currentBills.put(billId, parseBill(billSnapshot));
+                            } else {
+                                currentBills.remove(billId);
+                            }
+                            emit.run();
+                        }
+
+                        @Override
+                        public void onCancelled(@NonNull DatabaseError error) {
+                            if (removed[0]) return;
+                            // If a participant was just removed from a bill, drop it cleanly
+                            // rather than failing the entire list.
+                            pendingInitial.remove(billId);
+                            currentBills.remove(billId);
+                            ValueEventListener detached = billListeners.remove(billId);
+                            if (detached != null) {
+                                root.child("sharedBills").child(billId)
+                                        .removeEventListener(detached);
+                            }
+                            emit.run();
+                        }
+                    };
+
+                    billListeners.put(billId, billListener);
+                    root.child("sharedBills").child(billId)
+                            .addValueEventListener(billListener);
+                }
+
+                emit.run();
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                if (!removed[0]) {
+                    callback.failed(error.getMessage());
+                }
+            }
+        };
+
+        userBillsRef.addValueEventListener(indexListener);
+
+        return () -> {
+            if (removed[0]) return;
+            removed[0] = true;
+            userBillsRef.removeEventListener(indexListener);
+            for (Map.Entry<String, ValueEventListener> entry : billListeners.entrySet()) {
+                root.child("sharedBills").child(entry.getKey())
+                        .removeEventListener(entry.getValue());
+            }
+            billListeners.clear();
+            currentBills.clear();
+            pendingInitial.clear();
+        };
     }
 
 
