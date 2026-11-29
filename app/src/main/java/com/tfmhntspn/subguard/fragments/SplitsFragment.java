@@ -252,9 +252,16 @@ public class SplitsFragment extends Fragment {
             menu.setPadding(14, 6, 14, 6);
             menu.setBackgroundResource(R.drawable.bg_pill_elevated);
             header.addView(menu);
+            String deleteLabel = bill.allApproved() ? "Delete split" : "Cancel split";
             menu.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
                     .setTitle(name)
-                    .setItems(new String[]{"Edit split"}, (dialog, which) -> openEditSplit(bill))
+                    .setItems(new String[]{"Edit split", deleteLabel}, (dialog, which) -> {
+                        if (which == 0) {
+                            openEditSplit(bill);
+                        } else {
+                            confirmDeleteSplit(bill, name);
+                        }
+                    })
                     .show());
         }
 
@@ -266,6 +273,44 @@ public class SplitsFragment extends Fragment {
         args.putString("edit_bill_id", bill.id);
         NavHostFragment.findNavController(this).navigate(
                 R.id.action_splitsFragment_to_shareSubscriptionFragment, args);
+    }
+
+    private void confirmDeleteSplit(SharedBillRepository.Bill bill, String name) {
+        boolean active = bill.allApproved();
+        new AlertDialog.Builder(requireContext())
+                .setTitle(active ? "Delete " + name + "?" : "Cancel " + name + "?")
+                .setMessage(active
+                        ? "This will permanently delete this shared split for all participants."
+                        : "This will cancel this shared split and remove pending invitations for all participants.")
+                .setNegativeButton("Back", null)
+                .setPositiveButton(active ? "Delete" : "Cancel split",
+                        (dialog, which) -> bills.delete(bill.id, new SharedBillRepository.Callback() {
+                            @Override
+                            public void success() {
+                                if (isAdded()) {
+                                    Toast.makeText(
+                                            requireContext(),
+                                            active ? "Shared split deleted" : "Shared split cancelled",
+                                            Toast.LENGTH_SHORT
+                                    ).show();
+                                }
+                                if (binding != null) {
+                                    refresh();
+                                }
+                            }
+
+                            @Override
+                            public void failure(String message) {
+                                if (isAdded()) {
+                                    Toast.makeText(
+                                            requireContext(),
+                                            "Unable to delete split: " + message,
+                                            Toast.LENGTH_LONG
+                                    ).show();
+                                }
+                            }
+                        }))
+                .show();
     }
 
     private void decide(String id, String choice) {

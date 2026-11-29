@@ -26,6 +26,10 @@ public class ConnectionPersonAdapter extends RecyclerView.Adapter<ConnectionPers
         void onDecline(Connection connection);
     }
 
+    public interface RemoveListener {
+        void onRemove(Connection connection, String displayName);
+    }
+
     private static class Profile {
         final String name;
         final String publicId;
@@ -43,14 +47,22 @@ public class ConnectionPersonAdapter extends RecyclerView.Adapter<ConnectionPers
     private final String currentUid;
     private final boolean received;
     private final ActionListener actions;
+    private final RemoveListener removeListener;
     private final Runnable onListChanged;
     private String query = "";
 
     public ConnectionPersonAdapter(String currentUid, boolean received,
                                    ActionListener actions, Runnable onListChanged) {
+        this(currentUid, received, actions, null, onListChanged);
+    }
+
+    public ConnectionPersonAdapter(String currentUid, boolean received,
+                                   ActionListener actions, RemoveListener removeListener,
+                                   Runnable onListChanged) {
         this.currentUid = currentUid;
         this.received = received;
         this.actions = actions;
+        this.removeListener = removeListener;
         this.onListChanged = onListChanged;
     }
 
@@ -72,6 +84,19 @@ public class ConnectionPersonAdapter extends RecyclerView.Adapter<ConnectionPers
         if (received && actions != null) {
             holder.binding.btnAccept.setOnClickListener(v -> actions.onAccept(connection));
             holder.binding.btnDecline.setOnClickListener(v -> actions.onDecline(connection));
+        } else {
+            holder.binding.btnAccept.setOnClickListener(null);
+            holder.binding.btnDecline.setOnClickListener(null);
+        }
+        boolean showRemove = !received && removeListener != null;
+        holder.binding.btnRemove.setVisibility(showRemove ? View.VISIBLE : View.GONE);
+        if (showRemove) {
+            String displayName = (profile != null && profile.name != null && !profile.name.isEmpty())
+                    ? profile.name : "this connection";
+            holder.binding.btnRemove.setOnClickListener(v ->
+                    removeListener.onRemove(connection, displayName));
+        } else {
+            holder.binding.btnRemove.setOnClickListener(null);
         }
     }
 

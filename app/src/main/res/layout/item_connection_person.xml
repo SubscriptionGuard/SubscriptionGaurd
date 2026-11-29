@@ -83,4 +83,19 @@
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/btn_remove"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_pill_red"
+        android:clickable="true"
+        android:focusable="true"
+        android:paddingHorizontal="9dp"
+        android:paddingVertical="8dp"
+        android:text="Remove"
+        android:textColor="@color/danger_red"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 </LinearLayout>

@@ -311,6 +311,70 @@ public class ConnectionRepository {
                         callback.onFailure(error.getMessage()));
     }
 
+    public void removeConnection(
+            String requestId,
+            String currentUid,
+            RequestCallback callback) {
+
+        if (requestId == null || requestId.isEmpty()
+                || currentUid == null || currentUid.isEmpty()) {
+
+            callback.onFailure("Invalid connection information.");
+            return;
+        }
+
+        DatabaseReference requestRef =
+                requestsRef.child(requestId);
+
+        requestRef.addListenerForSingleValueEvent(
+                new ValueEventListener() {
+
+                    @Override
+                    public void onDataChange(
+                            @NonNull DataSnapshot snapshot) {
+
+                        if (!snapshot.exists()) {
+                            callback.onSuccess(requestId);
+                            return;
+                        }
+
+                        String senderId = snapshot
+                                .child("senderId")
+                                .getValue(String.class);
+
+                        String receiverId = snapshot
+                                .child("receiverId")
+                                .getValue(String.class);
+
+                        String status = snapshot
+                                .child("status")
+                                .getValue(String.class);
+
+                        boolean isMember = currentUid.equals(senderId)
+                                || currentUid.equals(receiverId);
+
+                        if (!isMember || !"accepted".equals(status)) {
+                            callback.onFailure(
+                                    "Connection is no longer active.");
+                            return;
+                        }
+
+                        requestRef.removeValue()
+                                .addOnSuccessListener(unused ->
+                                        callback.onSuccess(requestId))
+                                .addOnFailureListener(error ->
+                                        callback.onFailure(error.getMessage()));
+                    }
+
+                    @Override
+                    public void onCancelled(
+                            @NonNull DatabaseError error) {
+
+                        callback.onFailure(error.getMessage());
+                    }
+                });
+    }
+
     public void getAcceptedConnections(
             String currentUid,
             LoadRequestsCallback callback) {

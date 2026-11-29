@@ -282,6 +282,69 @@ public class SharedBillRepository {
         });
     }
 
+    // Delete or cancel a shared bill. Only the bill owner may delete it.
+    public void delete(String billId, Callback callback) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null || billId == null || billId.isEmpty()) {
+            callback.failure("Invalid delete request.");
+            return;
+        }
+        String uid = user.getUid();
+        DatabaseReference billRef = root.child("sharedBills").child(billId);
+        billRef.addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (!snapshot.exists()) {
+                    root.child("userBills").child(uid).child(billId).removeValue();
+                    callback.success();
+                    return;
+                }
+                if (!uid.equals(snapshot.child("ownerId").getValue(String.class))) {
+                    callback.failure("Only the owner can delete this split.");
+                    return;
+                }
+
+                Map<String, Object> indexRemovals = new HashMap<>();
+                indexRemovals.put("userBills/" + uid + "/" + billId, null);
+                for (DataSnapshot member : snapshot.child("shares").getChildren()) {
+                    String memberUid = member.getKey();
+                    if (memberUid != null && !memberUid.isEmpty()) {
+                        indexRemovals.put("userBills/" + memberUid + "/" + billId, null);
+                    }
+                }
+
+                // Try removing participant indexes while sharedBills/{billId} still exists
+                // (in case userBills rules check sharedBills/{billId}/ownerId).
+                root.updateChildren(indexRemovals)
+                        .addOnSuccessListener(unused ->
+                                billRef.removeValue()
+                                        .addOnSuccessListener(result -> callback.success())
+                                        .addOnFailureListener(error ->
+                                                callback.failure(error.getMessage())))
+                        .addOnFailureListener(indexError ->
+                                // Fallback: remove the bill first, then best-effort clean indexes.
+                                billRef.removeValue()
+                                        .addOnSuccessListener(unused ->
+                                                root.updateChildren(indexRemovals)
+                                                        .addOnSuccessListener(r -> callback.success())
+                                                        .addOnFailureListener(e -> {
+                                                            root.child("userBills")
+                                                                    .child(uid)
+                                                                    .child(billId)
+                                                                    .removeValue();
+                                                            callback.success();
+                                                        }))
+                                        .addOnFailureListener(error ->
+                                                callback.failure(error.getMessage())));
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                callback.failure(error.getMessage());
+            }
+        });
+    }
+
     public void listMyBills(ListCallback callback) {
 
         FirebaseUser user =

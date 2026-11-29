@@ -1,5 +1,6 @@
 package com.tfmhntspn.subguard.fragments;
 
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -68,7 +69,7 @@ public class AddRoommateFragment extends Fragment {
         FirebaseUser signedInUser = FirebaseAuth.getInstance().getCurrentUser();
         String myUid = signedInUser == null ? "" : signedInUser.getUid();
         connectedAdapter = new ConnectionPersonAdapter(myUid, false, null,
-                this::updateConnectionEmptyStates);
+                this::confirmRemoveConnection, this::updateConnectionEmptyStates);
         receivedAdapter = new ConnectionPersonAdapter(myUid, true,
                 new ConnectionPersonAdapter.ActionListener() {
                     @Override
@@ -625,6 +626,46 @@ public class AddRoommateFragment extends Fragment {
                 user.getUid(), callback);
         else connectionRepository.declineConnectionRequest(connection.getConnectionId(),
                 user.getUid(), callback);
+    }
+
+    private void confirmRemoveConnection(Connection connection, String displayName) {
+        if (!isAdded()) return;
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Remove connection?")
+                .setMessage("Remove " + displayName
+                        + " from your connections? Existing shared bills will remain in Splits.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove", (dialog, which) -> removeConnection(connection))
+                .show();
+    }
+
+    private void removeConnection(Connection connection) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) {
+            showError("Please sign in first.");
+            return;
+        }
+        connectionRepository.removeConnection(
+                connection.getConnectionId(),
+                user.getUid(),
+                new ConnectionRepository.RequestCallback() {
+                    @Override
+                    public void onSuccess(String requestId) {
+                        if (binding == null || !isAdded()) return;
+                        Toast.makeText(
+                                requireContext(),
+                                "Connection removed",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                        loadConnected();
+                    }
+
+                    @Override
+                    public void onFailure(String error) {
+                        showError("Unable to remove connection: " + error);
+                    }
+                }
+        );
     }
 
     private void updateConnectionEmptyStates() {
