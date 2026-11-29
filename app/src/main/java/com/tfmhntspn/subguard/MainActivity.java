@@ -39,7 +39,6 @@ public class MainActivity extends AppCompatActivity {
                     R.id.homeFragment,
                     R.id.subscriptionsFragment,
                     R.id.splitsFragment,
-                    R.id.roommateSplitsV1Fragment,
                     R.id.profileFragment
             ));
 
