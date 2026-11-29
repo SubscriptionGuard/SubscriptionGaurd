@@ -13,10 +13,16 @@ import com.google.firebase.database.Transaction;
 
 import com.tfmhntspn.subguard.utils.PublicIdGenerator;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class UserRepository {
+
+    private static final String PUBLIC_ID_PATTERN = "SG-[A-Z0-9]{6}";
+    private static final Map<String, List<PublicIdCallback>> IN_FLIGHT_ENSURE =
+            new HashMap<>();
 
     private final DatabaseReference usersRef;
     private final DatabaseReference publicIdsRef;
@@ -44,6 +50,100 @@ public class UserRepository {
             String name,
             String email,
             SaveProfileCallback callback
+    ) {
+        saveUserProfileInternal(
+                user,
+                name,
+                email,
+                new PublicIdCallback() {
+                    @Override
+                    public void onSuccess(String publicId) {
+                        if (callback != null) {
+                            callback.onSuccess();
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(String error) {
+                        if (callback != null) {
+                            callback.onFailure(error);
+                        }
+                    }
+                }
+        );
+    }
+
+    /**
+     * Ensures the signed-in user has a valid Connection ID (SG-XXXXXX) saved
+     * under users/{uid}/publicId and published to publicProfiles/{uid}.
+     * Concurrent calls for the same UID are coalesced so only one ID is reserved.
+     */
+    public void ensurePublicId(
+            FirebaseUser user,
+            PublicIdCallback callback
+    ) {
+        if (user == null) {
+            if (callback != null) {
+                callback.onFailure("No authenticated user found.");
+            }
+            return;
+        }
+
+        String uid = user.getUid();
+        synchronized (IN_FLIGHT_ENSURE) {
+            List<PublicIdCallback> waiters = IN_FLIGHT_ENSURE.get(uid);
+            if (waiters != null) {
+                if (callback != null) {
+                    waiters.add(callback);
+                }
+                return;
+            }
+            waiters = new ArrayList<>();
+            if (callback != null) {
+                waiters.add(callback);
+            }
+            IN_FLIGHT_ENSURE.put(uid, waiters);
+        }
+
+        saveUserProfileInternal(
+                user,
+                user.getDisplayName(),
+                user.getEmail(),
+                new PublicIdCallback() {
+                    @Override
+                    public void onSuccess(String publicId) {
+                        List<PublicIdCallback> waiters;
+                        synchronized (IN_FLIGHT_ENSURE) {
+                            waiters = IN_FLIGHT_ENSURE.remove(uid);
+                        }
+                        if (waiters != null) {
+                            for (PublicIdCallback waiter : waiters) {
+                                waiter.onSuccess(publicId);
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(String error) {
+                        List<PublicIdCallback> waiters;
+                        synchronized (IN_FLIGHT_ENSURE) {
+                            waiters = IN_FLIGHT_ENSURE.remove(uid);
+                        }
+                        if (waiters != null) {
+                            for (PublicIdCallback waiter : waiters) {
+                                waiter.onFailure(error);
+                            }
+                        }
+                    }
+                }
+        );
+    }
+
+    private void saveUserProfileInternal(
+            FirebaseUser user,
+            String name,
+            String email,
+            PublicIdCallback callback
     ) {
 
         if (user == null) {
@@ -100,11 +200,11 @@ public class UserRepository {
                                 .child("publicId")
                                 .getValue(String.class);
 
-                        // Existing users keep their Public ID
+                        // Existing users keep their valid Public ID
                         if (existingId != null &&
-                                !existingId.isEmpty()) {
+                                existingId.matches(PUBLIC_ID_PATTERN)) {
 
-                            saveUpdates(userRef, updates, callback);
+                            saveUpdates(userRef, updates, existingId, callback);
                             return;
                         }
 
@@ -122,6 +222,7 @@ public class UserRepository {
                                         saveUpdates(
                                                 userRef,
                                                 updates,
+                                                publicId,
                                                 callback
                                         );
                                     }
@@ -148,7 +249,8 @@ public class UserRepository {
     private void saveUpdates(
             DatabaseReference userRef,
             Map<String, Object> updates,
-            SaveProfileCallback callback
+            String publicId,
+            PublicIdCallback callback
     ) {
 
         if (updates.isEmpty()) {
@@ -156,7 +258,7 @@ public class UserRepository {
             // Existing user: ensure public profile is published.
             new PublicProfileRepository().publishCurrentUser();
 
-            callback.onSuccess();
+            callback.onSuccess(publicId);
             return;
         }
 
@@ -167,7 +269,7 @@ public class UserRepository {
                     // Now publish the name and public ID.
                     new PublicProfileRepository().publishCurrentUser();
 
-                    callback.onSuccess();
+                    callback.onSuccess(publicId);
                 })
                 .addOnFailureListener(error -> {
 

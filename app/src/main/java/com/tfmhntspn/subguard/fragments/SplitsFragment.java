@@ -28,6 +28,9 @@ public class SplitsFragment extends Fragment {
     private final PublicProfileRepository profiles =
             new PublicProfileRepository();
 
+    private final UserRepository users =
+            new UserRepository();
+
     private String myUid;
 
     @Nullable
@@ -57,7 +60,7 @@ public class SplitsFragment extends Fragment {
 
         myUid = user.getUid();
 
-        profiles.publishCurrentUser();
+        users.ensurePublicId(user, null);
 
         binding.btnAddRoommate.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigate(

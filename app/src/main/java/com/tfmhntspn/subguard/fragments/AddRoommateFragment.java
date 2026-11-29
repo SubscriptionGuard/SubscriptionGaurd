@@ -33,6 +33,7 @@ import com.tfmhntspn.subguard.adapters.ConnectionPersonAdapter;
 import com.tfmhntspn.subguard.repositories.ConnectionRepository;
 import com.tfmhntspn.subguard.models.Connection;
 import com.tfmhntspn.subguard.repositories.PublicProfileRepository;
+import com.tfmhntspn.subguard.repositories.UserRepository;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -44,6 +45,7 @@ public class AddRoommateFragment extends Fragment {
     private FragmentAddRoommateBinding binding;
     private ConnectionRequestAdapter requestAdapter;
     private ConnectionRepository connectionRepository;
+    private UserRepository userRepository;
     private ConnectionPersonAdapter connectedAdapter;
     private ConnectionPersonAdapter receivedAdapter;
     private String selectedTab = "connected";
@@ -61,6 +63,7 @@ public class AddRoommateFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
 
         connectionRepository = new ConnectionRepository();
+        userRepository = new UserRepository();
 
         FirebaseUser signedInUser = FirebaseAuth.getInstance().getCurrentUser();
         String myUid = signedInUser == null ? "" : signedInUser.getUid();
@@ -423,23 +426,14 @@ public class AddRoommateFragment extends Fragment {
         binding.btnCopyId.setEnabled(false);
         binding.btnShareId.setEnabled(false);
 
-        DatabaseReference idRef =
-                FirebaseDatabase.getInstance()
-                        .getReference("users")
-                        .child(user.getUid())
-                        .child("publicId");
-
-        idRef.addListenerForSingleValueEvent(
-                new ValueEventListener() {
+        userRepository.ensurePublicId(
+                user,
+                new UserRepository.PublicIdCallback() {
 
                     @Override
-                    public void onDataChange(
-                            @NonNull DataSnapshot snapshot) {
+                    public void onSuccess(String publicId) {
 
                         if (binding == null) return;
-
-                        String publicId =
-                                snapshot.getValue(String.class);
 
                         if (publicId == null || publicId.isEmpty()) {
                             binding.tvYourId.setText("ID unavailable");
@@ -468,6 +462,12 @@ public class AddRoommateFragment extends Fragment {
                                             publicId
                                     )
                             );
+
+                            Toast.makeText(
+                                    requireContext(),
+                                    "Connection ID copied",
+                                    Toast.LENGTH_SHORT
+                            ).show();
                         });
 
                         // Share ID
@@ -493,14 +493,14 @@ public class AddRoommateFragment extends Fragment {
                     }
 
                     @Override
-                    public void onCancelled(
-                            @NonNull DatabaseError error) {
+                    public void onFailure(String error) {
 
                         if (binding == null) return;
 
                         binding.tvYourId.setText("Unable to load ID");
                         binding.btnCopyId.setEnabled(false);
                         binding.btnShareId.setEnabled(false);
+                        showError("Unable to load Connection ID: " + error);
                     }
                 }
         );
