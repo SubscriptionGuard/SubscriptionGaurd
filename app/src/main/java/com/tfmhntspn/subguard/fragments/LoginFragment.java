@@ -28,6 +28,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.GoogleAuthProvider;
 import com.tfmhntspn.subguard.R;
 import com.tfmhntspn.subguard.databinding.FragmentLoginBinding;
+import com.tfmhntspn.subguard.repositories.UserRepository;
 
 import java.util.concurrent.Executors;
 
@@ -37,6 +38,7 @@ public class LoginFragment extends Fragment {
 
     private FragmentLoginBinding binding;
     private FirebaseAuth auth;
+    private UserRepository userRepository;
 
     @Nullable
     @Override
@@ -50,6 +52,7 @@ public class LoginFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         auth = FirebaseAuth.getInstance();
+        userRepository = new UserRepository();
 
         binding.btnBack.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigateUp());
@@ -75,6 +78,7 @@ public class LoginFragment extends Fragment {
                                     .remove(HomeFragment.KEY_CUSTOM_NAME)
                                     .apply();
                             Toast.makeText(requireContext(), "Login Successful", Toast.LENGTH_SHORT).show();
+                            userRepository.ensurePublicId(auth.getCurrentUser(), null);
                             NavHostFragment.findNavController(this)
                                     .navigate(R.id.action_loginFragment_to_homeFragment);
                         } else {
@@ -159,6 +163,7 @@ public class LoginFragment extends Fragment {
                                 .edit()
                                 .remove(HomeFragment.KEY_CUSTOM_NAME)
                                 .apply();
+                        userRepository.ensurePublicId(auth.getCurrentUser(), null);
                         NavHostFragment.findNavController(this)
                                 .navigate(R.id.action_loginFragment_to_homeFragment);
                     } else {

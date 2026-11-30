@@ -205,7 +205,7 @@
             app:popUpTo="@id/homeFragment" />
     </fragment>
 
-    <!-- R1: Roommates / Splits Hub (Maple St. House) -->
+    <!-- Splits Hub -->
     <fragment
         android:id="@+id/splitsFragment"
         android:name="com.tfmhntspn.subguard.fragments.SplitsFragment"
@@ -215,44 +215,14 @@
             android:id="@+id/action_splitsFragment_to_addRoommateFragment"
             app:destination="@id/addRoommateFragment" />
         <action
-            android:id="@+id/action_splitsFragment_to_inviteApprovalFragment"
-            app:destination="@id/inviteApprovalFragment" />
-        <action
             android:id="@+id/action_splitsFragment_to_shareSubscriptionFragment"
             app:destination="@id/shareSubscriptionFragment" />
         <action
-            android:id="@+id/action_splitsFragment_to_reviewChangeFragment"
-            app:destination="@id/reviewChangeFragment" />
-        <action
             android:id="@+id/action_splitsFragment_to_householdSettingsFragment"
             app:destination="@id/householdSettingsFragment" />
-        <action
-            android:id="@+id/action_splitsFragment_to_sendReminderFragment"
-            app:destination="@id/sendReminderFragment" />
-        <action
-            android:id="@+id/action_splitsFragment_to_roommateSplitsV1Fragment"
-            app:destination="@id/roommateSplitsV1Fragment" />
     </fragment>
 
-    <!-- 13: Classic Roommate Splits (v1) -->
-    <fragment
-        android:id="@+id/roommateSplitsV1Fragment"
-        android:name="com.tfmhntspn.subguard.fragments.RoommateSplitsV1Fragment"
-        android:label="Roommate Splits"
-        tools:layout="@layout/fragment_roommate_splits_v1">
-        <action
-            android:id="@+id/action_roommateSplitsV1Fragment_to_sendReminderFragment"
-            app:destination="@id/sendReminderFragment" />
-    </fragment>
-
-    <!-- 14 & R7: Send Reminder (SMS & Email) -->
-    <fragment
-        android:id="@+id/sendReminderFragment"
-        android:name="com.tfmhntspn.subguard.fragments.SendReminderFragment"
-        android:label="Send Reminder"
-        tools:layout="@layout/fragment_send_reminder" />
-
-    <!-- 15: Wasted Money Simulator -->
+    <!-- Wasted Money Simulator -->
     <fragment
         android:id="@+id/simulatorFragment"
         android:name="com.tfmhntspn.subguard.fragments.SimulatorFragment"
@@ -263,43 +233,40 @@
             app:destination="@id/subscriptionsFragment" />
     </fragment>
 
-    <!-- R2: Add Roommate -->
+    <!-- Manage Connections -->
     <fragment
         android:id="@+id/addRoommateFragment"
         android:name="com.tfmhntspn.subguard.fragments.AddRoommateFragment"
-        android:label="Add Roommate"
-        tools:layout="@layout/fragment_add_roommate">
-        <action
-            android:id="@+id/action_addRoommateFragment_to_inviteApprovalFragment"
-            app:destination="@id/inviteApprovalFragment" />
-    </fragment>
+        android:label="Connections"
+        tools:layout="@layout/fragment_add_roommate" />
 
-    <!-- R3: Invite Approval (Priya's view) -->
-    <fragment
-        android:id="@+id/inviteApprovalFragment"
-        android:name="com.tfmhntspn.subguard.fragments.InviteApprovalFragment"
-        android:label="Invite Approval"
-        tools:layout="@layout/fragment_invite_approval" />
-
-    <!-- R4: Share a Subscription -->
+    <!-- Share a Subscription -->
     <fragment
         android:id="@+id/shareSubscriptionFragment"
         android:name="com.tfmhntspn.subguard.fragments.ShareSubscriptionFragment"
         android:label="Share a Subscription"
         tools:layout="@layout/fragment_share_subscription" />
 
-    <!-- R5: Review Change (Maya's view) -->
-    <fragment
-        android:id="@+id/reviewChangeFragment"
-        android:name="com.tfmhntspn.subguard.fragments.ReviewChangeFragment"
-        android:label="Review Change"
-        tools:layout="@layout/fragment_review_change" />
-
-    <!-- R6: Household Settings -->
+    <!-- Manage Groups -->
     <fragment
         android:id="@+id/householdSettingsFragment"
-        android:name="com.tfmhntspn.subguard.fragments.HouseholdSettingsFragment"
-        android:label="Household Settings"
-        tools:layout="@layout/fragment_household_settings" />
+        android:name="com.tfmhntspn.subguard.fragments.ManageGroupsFragment"
+        android:label="Manage Groups"
+        tools:layout="@layout/fragment_manage_groups">
+        <action
+            android:id="@+id/action_householdSettingsFragment_to_groupDetailsFragment"
+            app:destination="@id/groupDetailsFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/groupDetailsFragment"
+        android:name="com.tfmhntspn.subguard.fragments.GroupDetailsFragment"
+        android:label="Group Details"
+        tools:layout="@layout/fragment_group_details">
+        <action
+            android:id="@+id/action_groupDetailsFragment_to_shareSubscriptionFragment"
+            app:destination="@id/shareSubscriptionFragment" />
+    </fragment>
+
 
 </navigation>
