@@ -21,6 +21,8 @@ import java.util.Set;
 public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding binding;
+    private boolean isTopLevelDestination = false;
+    private boolean isImeVisible = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -28,6 +30,9 @@ public class MainActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+
+        // Prevent BottomNavigationView's built-in inset handler from double-padding the bottom bar
+        ViewCompat.setOnApplyWindowInsetsListener(binding.bottomNav, (v, insets) -> insets);
 
         NavHostFragment navHostFragment = (NavHostFragment) getSupportFragmentManager()
                 .findFragmentById(R.id.nav_host_fragment);
@@ -44,16 +49,35 @@ public class MainActivity extends AppCompatActivity {
             ));
 
             navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
-                boolean showBottomNav = topLevelDestinations.contains(destination.getId());
-                binding.bottomNav.setVisibility(showBottomNav ? View.VISIBLE : View.GONE);
-                binding.bottomNavDivider.setVisibility(showBottomNav ? View.VISIBLE : View.GONE);
+                isTopLevelDestination = topLevelDestinations.contains(destination.getId());
+                updateBottomNavVisibility();
+                ViewCompat.requestApplyInsets(binding.main);
             });
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.main, (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-            return insets;
+            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+            isImeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || ime.bottom > 0;
+
+            updateBottomNavVisibility();
+
+            boolean showBottomNav = isTopLevelDestination && !isImeVisible;
+            if (showBottomNav) {
+                v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0);
+                binding.bottomNav.setPadding(0, 0, 0, systemBars.bottom);
+            } else {
+                int bottomInset = Math.max(systemBars.bottom, ime.bottom);
+                v.setPadding(systemBars.left, systemBars.top, systemBars.right, bottomInset);
+                binding.bottomNav.setPadding(0, 0, 0, 0);
+            }
+            return WindowInsetsCompat.CONSUMED;
         });
+    }
+
+    private void updateBottomNavVisibility() {
+        boolean showBottomNav = isTopLevelDestination && !isImeVisible;
+        binding.bottomNav.setVisibility(showBottomNav ? View.VISIBLE : View.GONE);
+        binding.bottomNavDivider.setVisibility(showBottomNav ? View.VISIBLE : View.GONE);
     }
 }
