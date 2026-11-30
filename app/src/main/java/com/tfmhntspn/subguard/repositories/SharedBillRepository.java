@@ -671,6 +671,48 @@ public class SharedBillRepository {
                         callback.failure(error.getMessage()));
     }
 
+    // Reset payment records to start a new recurring billing cycle while
+    // preserving the bill, shares, and approvals.
+    public void resetPayments(
+            String billId,
+            Callback callback) {
+
+        FirebaseUser user =
+                FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user == null || billId == null || billId.isEmpty()) {
+            callback.failure("Invalid request.");
+            return;
+        }
+
+        String uid = user.getUid();
+        DatabaseReference billRef = root.child("sharedBills").child(billId);
+        billRef.addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (!snapshot.exists()) {
+                    callback.failure("Shared split not found.");
+                    return;
+                }
+                String ownerId = snapshot.child("ownerId").getValue(String.class);
+                String payerId = snapshot.child("payerId").getValue(String.class);
+                if (!uid.equals(ownerId) && !uid.equals(payerId)) {
+                    callback.failure("Only the payer can start a new billing cycle.");
+                    return;
+                }
+                billRef.child("payments")
+                        .removeValue()
+                        .addOnSuccessListener(unused -> callback.success())
+                        .addOnFailureListener(error -> callback.failure(error.getMessage()));
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                callback.failure(error.getMessage());
+            }
+        });
+    }
+
     private Bill parseBill(DataSnapshot snapshot) {
 
         Bill bill = new Bill();
