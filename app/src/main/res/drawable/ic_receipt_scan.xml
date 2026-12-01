@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="280dp"
+    android:height="200dp"
+    android:viewportWidth="280"
+    android:viewportHeight="200">
+
+    <!-- Scanning area -->
+    <path
+        android:fillColor="@color/green_surface"
+        android:pathData="M25,5 H255 Q275,5 275,25 V175 Q275,195 255,195 H25 Q5,195 5,175 V25 Q5,5 25,5 Z" />
+
+    <!-- Scanner corners -->
+    <path
+        android:strokeColor="@color/primary_green"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M27,53 V25 H55 M225,25 H253 V53 M27,147 V175 H55 M225,175 H253 V147" />
+
+    <!-- Receipt paper -->
+    <path
+        android:fillColor="@color/card_background"
+        android:strokeColor="@color/green_border"
+        android:strokeWidth="1"
+        android:pathData="M94,24 H186 V174 L174,166 L163,174 L151,166 L140,174 L128,166 L117,174 L105,166 L94,174 Z" />
+
+    <!-- Receipt heading -->
+    <path
+        android:strokeColor="@color/primary_green"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:pathData="M115,46 H165" />
+
+    <!-- Receipt text -->
+    <path
+        android:strokeColor="@color/text_muted"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M107,66 H149 M160,66 H173 M107,80 H149 M160,80 H173 M107,94 H149 M160,94 H173 M107,108 H149 M160,108 H173" />
+
+    <!-- Receipt divider -->
+    <path
+        android:strokeColor="@color/text_muted"
+        android:strokeWidth="1"
+        android:pathData="M107,123 H173" />
+
+    <!-- Receipt total -->
+    <path
+        android:strokeColor="@color/accent_green_text"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M107,138 H132 M153,138 H173" />
+
+    <!-- Scan line -->
+    <path
+        android:strokeColor="@color/primary_green"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M39,100 H241" />
+
+</vector>
