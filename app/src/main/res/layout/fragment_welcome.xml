@@ -4,221 +4,270 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/app_background"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:scrollbars="none">
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="24dp">
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:paddingTop="32dp"
+        android:paddingBottom="24dp">
 
-        <!-- Hero Visual Card (matches SVG Group 0 / 15) -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/card_hero_graphic"
-            android:layout_width="0dp"
-            android:layout_height="300dp"
-            android:layout_marginTop="24dp"
-            app:cardBackgroundColor="@color/card_background"
-            app:cardCornerRadius="24dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/card_border"
-            app:strokeWidth="1dp"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent">
-
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:padding="24dp">
-
-                <!-- Floating brand badges around central shield -->
-                <TextView
-                    android:id="@+id/badge_netflix"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="@drawable/bg_circle_elevated"
-                    android:backgroundTint="@color/brand_netflix"
-                    android:gravity="center"
-                    android:text="N"
-                    android:textColor="@color/white"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent"
-                    android:layout_marginStart="8dp"
-                    android:layout_marginTop="16dp" />
-
-                <TextView
-                    android:id="@+id/badge_telus"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:background="@drawable/bg_circle_elevated"
-                    android:backgroundTint="@color/brand_telus"
-                    android:gravity="center"
-                    android:text="T"
-                    android:textColor="@color/white"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintTop_toTopOf="parent"
-                    android:layout_marginEnd="12dp"
-                    android:layout_marginTop="22dp" />
-
-                <TextView
-                    android:id="@+id/badge_spotify"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:background="@drawable/bg_circle_elevated"
-                    android:backgroundTint="@color/brand_spotify"
-                    android:gravity="center"
-                    android:text="S"
-                    android:textColor="@color/button_on_green"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    android:layout_marginStart="20dp"
-                    android:layout_marginBottom="20dp" />
-
-                <TextView
-                    android:id="@+id/badge_amber"
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
-                    android:background="@drawable/bg_circle_elevated"
-                    android:backgroundTint="@color/warning_amber"
-                    android:gravity="center"
-                    android:text="$"
-                    android:textColor="@color/button_on_green"
-                    android:textSize="13sp"
-                    android:textStyle="bold"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    android:layout_marginEnd="24dp"
-                    android:layout_marginBottom="24dp" />
-
-                <!-- Outer & Inner Concentric Shield Rings -->
-                <FrameLayout
-                    android:layout_width="156dp"
-                    android:layout_height="156dp"
-                    android:background="@drawable/bg_circle_green"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent">
-
-                    <FrameLayout
-                        android:layout_width="104dp"
-                        android:layout_height="104dp"
-                        android:layout_gravity="center"
-                        android:background="@drawable/bg_circle_elevated"
-                        android:backgroundTint="@color/primary_green">
-
-                        <ImageView
-                            android:layout_width="56dp"
-                            android:layout_height="56dp"
-                            android:layout_gravity="center"
-                            android:src="@drawable/ic_shield_check"
-                            android:contentDescription="SubscriptionGuard Shield" />
-                    </FrameLayout>
-                </FrameLayout>
-
-            </androidx.constraintlayout.widget.ConstraintLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Title & Tagline -->
+        <!-- App branding -->
         <TextView
             android:id="@+id/tv_app_title"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:gravity="center"
             android:text="SubscriptionGuard"
-            android:textColor="@color/text_primary"
+            android:textColor="#15803D"
             android:textSize="28sp"
+            android:fontFamily="sans-serif"
             android:textStyle="bold"
-            app:layout_constraintTop_toBottomOf="@id/card_hero_graphic"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent" />
+            android:letterSpacing="-0.04" />
 
+        <!-- Brand wall -->
+        <LinearLayout
+            android:id="@+id/brand_wall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp"
+            android:orientation="vertical"
+            android:clipChildren="true">
+
+            <!-- First row -->
+            <HorizontalScrollView
+                android:id="@+id/brand_row_one"
+                android:layout_width="match_parent"
+                android:layout_height="110dp"
+                android:scrollbars="none"
+                android:overScrollMode="never">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="150dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="10dp"
+                        android:background="@drawable/bg_welcome_brand_tile"
+                        android:backgroundTint="#080808"
+                        android:padding="28dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/logo_netflix"
+                        android:contentDescription="Netflix" />
+
+                    <ImageView
+                        android:layout_width="150dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="10dp"
+                        android:background="@drawable/bg_welcome_brand_tile"
+                        android:backgroundTint="#102C1C"
+                        android:padding="26dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/logo_spotify"
+                        android:contentDescription="Spotify" />
+
+                    <ImageView
+                        android:layout_width="150dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="10dp"
+                        android:background="@drawable/bg_welcome_brand_tile"
+                        android:backgroundTint="#E5E9FA"
+                        android:padding="22dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/logo_hbo"
+                        android:contentDescription="HBO" />
+
+                </LinearLayout>
+
+            </HorizontalScrollView>
+
+            <!-- Second row -->
+            <HorizontalScrollView
+                android:id="@+id/brand_row_two"
+                android:layout_width="match_parent"
+                android:layout_height="110dp"
+                android:layout_marginTop="10dp"
+                android:scrollbars="none"
+                android:overScrollMode="never">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:orientation="horizontal"
+                    android:paddingStart="45dp">
+
+                    <ImageView
+                        android:layout_width="150dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="10dp"
+                        android:background="@drawable/bg_welcome_brand_tile"
+                        android:backgroundTint="#39251A"
+                        android:padding="26dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/logo_crunchyroll"
+                        android:contentDescription="Crunchyroll" />
+
+                    <ImageView
+                        android:layout_width="150dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="10dp"
+                        android:background="@drawable/bg_welcome_brand_tile"
+                        android:backgroundTint="#F4F4F4"
+                        android:padding="26dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/logo_youtube"
+                        android:contentDescription="YouTube" />
+
+                    <ImageView
+                        android:layout_width="150dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="10dp"
+                        android:background="@drawable/bg_welcome_brand_tile"
+                        android:backgroundTint="#EEE6F5"
+                        android:padding="24dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/logo_duolingo"
+                        android:contentDescription="Duolingo" />
+
+                </LinearLayout>
+
+            </HorizontalScrollView>
+
+            <!-- Third row -->
+            <HorizontalScrollView
+                android:id="@+id/brand_row_three"
+                android:layout_width="match_parent"
+                android:layout_height="110dp"
+                android:layout_marginTop="10dp"
+                android:scrollbars="none"
+                android:overScrollMode="never">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="150dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="10dp"
+                        android:background="@drawable/bg_welcome_brand_tile"
+                        android:backgroundTint="#152C40"
+                        android:padding="24dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/logo_strava"
+                        android:contentDescription="Strava" />
+
+                    <ImageView
+                        android:layout_width="150dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="10dp"
+                        android:background="@drawable/bg_welcome_brand_tile"
+                        android:backgroundTint="#FCE5DF"
+                        android:padding="24dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/logo_doordash"
+                        android:contentDescription="DoorDash" />
+
+                    <ImageView
+                        android:layout_width="150dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="10dp"
+                        android:background="@drawable/bg_welcome_brand_tile"
+                        android:backgroundTint="#F0F0F0"
+                        android:padding="28dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/logo_ubereats"
+                        android:contentDescription="UberEats" />
+
+                </LinearLayout>
+
+            </HorizontalScrollView>
+
+        </LinearLayout>
+
+        <!-- Welcome message -->
         <TextView
             android:id="@+id/tv_tagline"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="30dp"
+            android:paddingHorizontal="24dp"
             android:gravity="center"
-            android:text="Track. Save. Take Control."
-            android:textColor="@color/accent_green_text"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            app:layout_constraintTop_toBottomOf="@id/tv_app_title"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent" />
+            android:text="All your subscriptions.\nOne place."
+            android:textColor="@color/text_primary"
+            android:textSize="24sp"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="-0.03"
+            android:lineSpacingExtra="2dp" />
 
         <TextView
             android:id="@+id/tv_description"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:paddingHorizontal="32dp"
             android:gravity="center"
-            android:lineSpacingExtra="4dp"
-            android:text="Every renewal, split and dollar in one\nplace, so you never overpay again."
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp"
-            app:layout_constraintTop_toBottomOf="@id/tv_tagline"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent" />
+            android:text="Track payments, manage renewals and split expenses."
+            android:textColor="#69716A"
+            android:textSize="16sp"
+            android:lineSpacingExtra="3dp" />
 
-        <!-- Bottom Action Buttons -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_log_in"
-            android:layout_width="0dp"
-            android:layout_height="54dp"
-            android:layout_marginTop="36dp"
-            android:text="Log in"
-            android:textAllCaps="false"
-            android:textColor="@color/button_on_green"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            app:backgroundTint="@color/primary_green"
-            app:cornerRadius="14dp"
-            app:layout_constraintTop_toBottomOf="@id/tv_description"
-            app:layout_constraintBottom_toTopOf="@id/btn_create_account"
-            app:layout_constraintVertical_bias="1.0"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent" />
-
+        <!-- Create account -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_create_account"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="54dp"
-            android:layout_marginTop="12dp"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginHorizontal="32dp"
+            android:layout_marginTop="30dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:text="Create account"
             android:textAllCaps="false"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"
+            android:textColor="#0B1A10"
+            android:textSize="16sp"
+            android:fontFamily="sans-serif-medium"
             android:textStyle="bold"
-            app:backgroundTint="@color/card_background"
-            app:cornerRadius="14dp"
-            app:strokeColor="@color/card_border"
-            app:strokeWidth="1dp"
-            app:layout_constraintTop_toBottomOf="@id/btn_log_in"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent" />
+            app:backgroundTint="#34D17A"
+            app:cornerRadius="14dp" />
 
+        <!-- Log in -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_log_in"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginHorizontal="32dp"
+            android:layout_marginTop="12dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="Log in"
+            android:textAllCaps="false"
+            android:textColor="#121513"
+            android:textSize="16sp"
+            app:strokeColor="#DCE0D8"
+            app:strokeWidth="1dp"
+            android:fontFamily="sans-serif-medium"
+            android:textStyle="bold"
+            app:backgroundTint="#EEF0EB"
+            app:cornerRadius="14dp" />
+
+        <!-- Demo mode -->
         <TextView
             android:id="@+id/btn_demo"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:padding="8dp"
-            android:text="Continue in Demo Mode →"
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp"
-            app:layout_constraintTop_toBottomOf="@id/btn_create_account"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent" />
+            android:layout_height="48dp"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:paddingHorizontal="16dp"
+            android:text="Continue in Demo Mode ›"
+            android:textColor="#69716A"
+            android:textSize="13sp" />
 
-    </androidx.constraintlayout.widget.ConstraintLayout>
+    </LinearLayout>
+
 </ScrollView>
