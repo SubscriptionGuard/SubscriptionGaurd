@@ -99,11 +99,6 @@ public class ScanReceiptFragment extends Fragment {
                 NavHostFragment.findNavController(this).navigateUp()
         );
 
-        // The Google scanner provides its own camera controls
-        binding.btnFlash.setOnClickListener(v ->
-                showMessage("Use the scanner's camera controls")
-        );
-
         binding.btnCaptureReceipt.setOnClickListener(v ->
                 openDocumentScanner()
         );
