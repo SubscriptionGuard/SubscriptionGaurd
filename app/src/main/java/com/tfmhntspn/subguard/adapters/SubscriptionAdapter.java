@@ -15,7 +15,13 @@ import com.tfmhntspn.subguard.models.Subscription;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import com.tfmhntspn.subguard.utils.SubscriptionColorHelper;
+import androidx.core.content.ContextCompat;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 public class SubscriptionAdapter
         extends RecyclerView.Adapter<SubscriptionAdapter.SubscriptionViewHolder> {
 
@@ -54,21 +60,24 @@ public class SubscriptionAdapter
         Subscription subscription = subscriptions.get(position);
 
         String name = subscription.getName() != null
-                ? subscription.getName() : "";
+                ? subscription.getName().trim() : "";
 
         String badge = name.isEmpty()
                 ? "?"
                 : name.substring(0, 1).toUpperCase(Locale.ROOT);
 
         holder.serviceBadge.setText(badge);
+
+        // Apply the subscription's brand colour
+        SubscriptionColorHelper.applyBadgeStyle(
+                holder.serviceBadge, name
+        );
+
         holder.serviceName.setText(name);
 
         String renewalDate = subscription.getNextRenewalDate();
-        holder.renewalDate.setText(
-                renewalDate == null || renewalDate.isEmpty()
-                        ? "Renewal date unavailable"
-                        : "Renews " + renewalDate
-        );
+
+        bindRenewalDate(holder, renewalDate);
 
         String currency = subscription.getCurrency() != null
                 ? subscription.getCurrency() : "CAD";
@@ -89,6 +98,91 @@ public class SubscriptionAdapter
                 listener.onSubscriptionClick(subscription));
     }
 
+    private void bindRenewalDate(
+            SubscriptionViewHolder holder, String renewalDate) {
+
+        // Reset the status when a card is reused
+        holder.renewalStatus.setVisibility(View.GONE);
+        holder.renewalStatus.setText("");
+
+        if (renewalDate == null || renewalDate.trim().isEmpty()) {
+            holder.renewalDate.setText("Renewal date unavailable");
+            return;
+        }
+
+        try {
+            LocalDate nextRenewal = LocalDate.parse(renewalDate.trim());
+            LocalDate today = LocalDate.now();
+
+            DateTimeFormatter formatter =
+                    DateTimeFormatter.ofPattern(
+                            "MMM d, yyyy", Locale.CANADA
+                    );
+
+            holder.renewalDate.setText(
+                    "Renews " + nextRenewal.format(formatter)
+            );
+
+            long daysUntilRenewal = ChronoUnit.DAYS.between(
+                    today, nextRenewal
+            );
+
+            if (daysUntilRenewal < 0) {
+
+                showRenewalStatus(
+                        holder,
+                        "Renewal date passed",
+                        R.color.danger_red
+                );
+
+            } else if (daysUntilRenewal == 0) {
+
+                showRenewalStatus(
+                        holder,
+                        "Renews today",
+                        R.color.danger_red
+                );
+
+            } else if (daysUntilRenewal == 1) {
+
+                showRenewalStatus(
+                        holder,
+                        "Renews tomorrow",
+                        R.color.warning_amber
+                );
+
+            } else if (daysUntilRenewal <= 7) {
+
+                showRenewalStatus(
+                        holder,
+                        "In " + daysUntilRenewal + " days",
+                        R.color.warning_amber
+                );
+            }
+
+        } catch (DateTimeParseException e) {
+
+            holder.renewalDate.setText("Renewal date unavailable");
+        }
+    }
+
+    private void showRenewalStatus(
+            SubscriptionViewHolder holder,
+            String message,
+            int colorRes) {
+
+        holder.renewalStatus.setText(message);
+
+        holder.renewalStatus.setTextColor(
+                ContextCompat.getColor(
+                        holder.itemView.getContext(),
+                        colorRes
+                )
+        );
+
+        holder.renewalStatus.setVisibility(View.VISIBLE);
+    }
+
     @Override
     public int getItemCount() {
         return subscriptions.size();
@@ -99,6 +193,7 @@ public class SubscriptionAdapter
         TextView serviceBadge;
         TextView serviceName;
         TextView renewalDate;
+        TextView renewalStatus;
         TextView cost;
         TextView billingCycle;
 
@@ -108,6 +203,7 @@ public class SubscriptionAdapter
             serviceBadge = itemView.findViewById(R.id.tv_service_badge);
             serviceName = itemView.findViewById(R.id.tv_service_name);
             renewalDate = itemView.findViewById(R.id.tv_renewal_date);
+            renewalStatus = itemView.findViewById(R.id.tv_renewal_status);
             cost = itemView.findViewById(R.id.tv_subscription_cost);
             billingCycle = itemView.findViewById(R.id.tv_billing_cycle);
         }
