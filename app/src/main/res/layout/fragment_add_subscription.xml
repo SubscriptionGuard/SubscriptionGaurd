@@ -81,8 +81,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="We'll read the name, price and date for you."
-                    android:textColor="@color/text_secondary"
+                    android:text="Scan a receipt to fill in your subscription details."                    android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -284,26 +283,41 @@
             </LinearLayout>
         </HorizontalScrollView>
 
-        <!-- Next Renewal -->
+        <!-- Next renewal date -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="Next renewal"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            android:layout_marginTop="18dp"
+            android:labelFor="@id/btn_pick_date"
+            android:text="Next renewal date"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/btn_pick_date"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="6dp"
+            android:layout_height="52dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_input_field"
+            android:drawableStart="@drawable/ic_renewal_calendar"
+            android:drawablePadding="12dp"
             android:gravity="center_vertical"
             android:paddingHorizontal="16dp"
-            android:text="Pick a date"
+            android:clickable="true"
+            android:focusable="true"
+            android:text="Select renewal date"
             android:textColor="@color/text_primary"
             android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:lineSpacingExtra="2dp"
+            android:text="Choose the date you expect to be charged again, not the date you first subscribed."
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
 
         <!-- Reminder Switch Card -->
         <LinearLayout

@@ -27,7 +27,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 public class ReviewScanDetailsFragment extends Fragment {
 
     private FragmentReviewScanDetailsBinding binding;
@@ -189,42 +191,83 @@ public class ReviewScanDetailsFragment extends Fragment {
 
     private void showDatePicker() {
 
-        Calendar calendar = Calendar.getInstance();
+        LocalDate today = LocalDate.now();
+        LocalDate initialDate = today;
+
+        if (!selectedRenewalDate.isEmpty()) {
+
+            try {
+                LocalDate savedDate =
+                        LocalDate.parse(selectedRenewalDate);
+
+                if (!savedDate.isBefore(today)) {
+                    initialDate = savedDate;
+                }
+
+            } catch (DateTimeParseException ignored) {
+            }
+        }
 
         DatePickerDialog datePicker = new DatePickerDialog(
                 requireContext(),
                 (datePickerView, year, month, day) -> {
 
-                    selectedRenewalDate = String.format(
-                            Locale.US,
-                            "%04d-%02d-%02d",
+                    if (binding == null) return;
+
+                    LocalDate selectedDate = LocalDate.of(
                             year,
                             month + 1,
                             day
                     );
 
+                    selectedRenewalDate = selectedDate.toString();
+
                     binding.etScannedDate.setText(
-                            selectedRenewalDate
+                            formatRenewalDate(selectedRenewalDate)
                     );
                 },
-                calendar.get(Calendar.YEAR),
-                calendar.get(Calendar.MONTH),
-                calendar.get(Calendar.DAY_OF_MONTH)
+                initialDate.getYear(),
+                initialDate.getMonthValue() - 1,
+                initialDate.getDayOfMonth()
         );
 
-        Calendar today = Calendar.getInstance();
-        today.set(Calendar.HOUR_OF_DAY, 0);
-        today.set(Calendar.MINUTE, 0);
-        today.set(Calendar.SECOND, 0);
-        today.set(Calendar.MILLISECOND, 0);
+        Calendar minimumDate = Calendar.getInstance();
+        minimumDate.set(Calendar.HOUR_OF_DAY, 0);
+        minimumDate.set(Calendar.MINUTE, 0);
+        minimumDate.set(Calendar.SECOND, 0);
+        minimumDate.set(Calendar.MILLISECOND, 0);
 
         datePicker.getDatePicker().setMinDate(
-                today.getTimeInMillis()
+                minimumDate.getTimeInMillis()
         );
 
+        datePicker.setTitle("Select next renewal date");
         datePicker.show();
     }
 
+    private String formatRenewalDate(String date) {
+
+        if (date == null || date.trim().isEmpty()) {
+            return "Select renewal date";
+        }
+
+        try {
+
+            LocalDate renewalDate = LocalDate.parse(date);
+
+            DateTimeFormatter formatter =
+                    DateTimeFormatter.ofPattern(
+                            "MMM d, yyyy",
+                            Locale.CANADA
+                    );
+
+            return renewalDate.format(formatter);
+
+        } catch (DateTimeParseException e) {
+
+            return "Select renewal date";
+        }
+    }
     private void validateSubscription() {
 
         String serviceName = binding.etScannedService.getText()
@@ -266,7 +309,27 @@ public class ReviewScanDetailsFragment extends Fragment {
         }
 
         if (selectedRenewalDate.isEmpty()) {
-            showMessage("Select the next renewal date");
+            showMessage("Please select your next renewal date");
+            return;
+        }
+
+        try {
+
+            LocalDate renewalDate =
+                    LocalDate.parse(selectedRenewalDate);
+
+            if (renewalDate.isBefore(LocalDate.now())) {
+
+                showMessage(
+                        "Please select your next upcoming renewal date"
+                );
+
+                return;
+            }
+
+        } catch (DateTimeParseException e) {
+
+            showMessage("Please select a valid renewal date");
             return;
         }
 
@@ -284,7 +347,8 @@ public class ReviewScanDetailsFragment extends Fragment {
                                 String.format(Locale.US, "%.2f", cost) +
                                 "\nBilling: " + billingCycle +
                                 "\nCategory: " + category +
-                                "\nNext renewal: " + selectedRenewalDate +
+                                "\nNext renewal date: " +
+                                formatRenewalDate(selectedRenewalDate) +
                                 "\n\nIs everything correct?"
                 )
                 .setNegativeButton("Edit", null)

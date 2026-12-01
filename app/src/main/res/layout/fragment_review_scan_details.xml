@@ -268,27 +268,40 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="18dp"
                     android:labelFor="@id/et_scanned_date"
                     android:text="Next renewal date"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
                 <EditText
                     android:id="@+id/et_scanned_date"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="8dp"
                     android:background="@drawable/bg_input_field"
+                    android:drawableStart="@drawable/ic_renewal_calendar"
+                    android:drawablePadding="12dp"
                     android:hint="Select renewal date"
                     android:focusable="false"
                     android:clickable="true"
                     android:cursorVisible="false"
                     android:importantForAutofill="no"
+                    android:gravity="center_vertical"
                     android:paddingHorizontal="14dp"
                     android:textColor="@color/text_primary"
                     android:textColorHint="@color/text_secondary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:lineSpacingExtra="2dp"
+                    android:text="Choose the date you expect to be charged again, not the date you first subscribed."
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
 
             </LinearLayout>
 
@@ -318,8 +331,7 @@
                 android:layout_weight="1"
                 android:layout_marginStart="10dp"
                 android:lineSpacingExtra="2dp"
-                android:text="Make sure the detected information is correct. Select your next renewal date manually."
-                android:textColor="@color/text_secondary"
+                android:text="Check the detected service name, cost and billing cycle before saving. Your next renewal date must be selected manually."                android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
         </LinearLayout>

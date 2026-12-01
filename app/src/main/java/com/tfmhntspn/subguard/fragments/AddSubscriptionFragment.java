@@ -47,6 +47,9 @@ import java.util.concurrent.TimeUnit;
 import com.tfmhntspn.subguard.reminders.RenewalReminderWorker;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 
 public class AddSubscriptionFragment extends Fragment {
 
@@ -95,8 +98,8 @@ public class AddSubscriptionFragment extends Fragment {
         if (args != null) {
             editingSubscriptionId = args.getString("subscription_id");
         }
-        binding.btnBack.setOnClickListener(v ->
-                NavHostFragment.findNavController(this).navigateUp());
+        binding.btnPickDate.setOnClickListener(v ->
+                showRenewalDatePicker());
 
         binding.cardScanReceipt.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigate(R.id.action_addSubscriptionFragment_to_scanReceiptFragment));
@@ -165,7 +168,86 @@ public class AddSubscriptionFragment extends Fragment {
         }
     }
 
+    private void showRenewalDatePicker() {
 
+        LocalDate today = LocalDate.now();
+        LocalDate initialDate = today;
+
+        // Reopen the picker using the previously selected date
+        if (selectedRenewalDate != null) {
+
+            try {
+                LocalDate savedDate =
+                        LocalDate.parse(selectedRenewalDate);
+
+                if (!savedDate.isBefore(today)) {
+                    initialDate = savedDate;
+                }
+
+            } catch (DateTimeParseException ignored) {
+            }
+        }
+
+        DatePickerDialog datePicker = new DatePickerDialog(
+                requireContext(),
+                (view, year, month, day) -> {
+
+                    if (binding == null) return;
+
+                    LocalDate selectedDate = LocalDate.of(
+                            year,
+                            month + 1,
+                            day
+                    );
+
+                    selectedRenewalDate = selectedDate.toString();
+
+                    binding.btnPickDate.setText(
+                            formatRenewalDate(selectedRenewalDate)
+                    );
+                },
+                initialDate.getYear(),
+                initialDate.getMonthValue() - 1,
+                initialDate.getDayOfMonth()
+        );
+
+        Calendar minimumDate = Calendar.getInstance();
+        minimumDate.set(Calendar.HOUR_OF_DAY, 0);
+        minimumDate.set(Calendar.MINUTE, 0);
+        minimumDate.set(Calendar.SECOND, 0);
+        minimumDate.set(Calendar.MILLISECOND, 0);
+
+        datePicker.getDatePicker().setMinDate(
+                minimumDate.getTimeInMillis()
+        );
+
+        datePicker.setTitle("Select next renewal date");
+        datePicker.show();
+    }
+
+    private String formatRenewalDate(String date) {
+
+        if (date == null || date.trim().isEmpty()) {
+            return "Select renewal date";
+        }
+
+        try {
+
+            LocalDate renewalDate = LocalDate.parse(date);
+
+            DateTimeFormatter formatter =
+                    DateTimeFormatter.ofPattern(
+                            "MMM d, yyyy",
+                            Locale.CANADA
+                    );
+
+            return renewalDate.format(formatter);
+
+        } catch (DateTimeParseException e) {
+
+            return "Select renewal date";
+        }
+    }
     private void attemptSaveSubscription() {
 
         boolean wantsReminder = binding.switchReminder.isChecked();
@@ -292,16 +374,12 @@ public class AddSubscriptionFragment extends Fragment {
 
                 updateCategorySelection(categoryViews, selectedChip);
 
-                // Restore the renewal date
+                // Restore the saved renewal date
                 selectedRenewalDate = subscription.getNextRenewalDate();
 
-                if (selectedRenewalDate != null
-                        && !selectedRenewalDate.isEmpty()) {
-                    binding.btnPickDate.setText(selectedRenewalDate);
-                } else {
-                    selectedRenewalDate = null;
-                    binding.btnPickDate.setText("Pick a date");
-                }
+                binding.btnPickDate.setText(
+                        formatRenewalDate(selectedRenewalDate)
+                );
 
                 // Restore the reminder preference
                 binding.switchReminder.setChecked(
@@ -356,10 +434,35 @@ public class AddSubscriptionFragment extends Fragment {
             return;
         }
 
-        if (selectedRenewalDate == null) {
+        if (selectedRenewalDate == null
+                || selectedRenewalDate.trim().isEmpty()) {
+
             Toast.makeText(requireContext(),
-                    "Please select a renewal date",
+                    "Please select your next renewal date",
                     Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        try {
+
+            LocalDate renewalDate =
+                    LocalDate.parse(selectedRenewalDate);
+
+            if (renewalDate.isBefore(LocalDate.now())) {
+
+                Toast.makeText(requireContext(),
+                        "Please select your next upcoming renewal date",
+                        Toast.LENGTH_LONG).show();
+
+                return;
+            }
+
+        } catch (DateTimeParseException e) {
+
+            Toast.makeText(requireContext(),
+                    "Please select a valid renewal date",
+                    Toast.LENGTH_SHORT).show();
+
             return;
         }
 

@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/app_background"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -12,37 +14,21 @@
         android:orientation="vertical"
         android:padding="20dp">
 
-        <!-- Header Row -->
+        <!-- Page header -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <LinearLayout
+            <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:lineSpacingExtra="2dp"
-                    android:text="My\nsubscriptions"
-                    android:textColor="@color/text_primary"
-                    android:textSize="24sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_subscriptions_summary"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="0 subscriptions · $0.00 / month"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
-            </LinearLayout>
+                android:text="My subscriptions"
+                android:textColor="@color/text_primary"
+                android:textSize="24sp"
+                android:textStyle="bold" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_add_new_subscription"
@@ -54,33 +40,125 @@
                 android:insetBottom="0dp"
                 android:padding="0dp"
                 android:text="+"
+                android:contentDescription="Add subscription"
                 android:textColor="@color/button_on_green"
-                android:textSize="22sp"
+                android:textSize="24sp"
                 android:textStyle="bold"
                 app:backgroundTint="@color/primary_green"
                 app:cornerRadius="22dp" />
+
         </LinearLayout>
 
-        <!-- Search Input -->
+        <!-- Monthly spending card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/bg_card_rounded"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Monthly spending"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14sp" />
+
+                <FrameLayout
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_circle_elevated"
+                    android:backgroundTint="@color/green_surface">
+
+                    <ImageView
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_subscriptions_wallet"
+                        android:importantForAccessibility="no" />
+
+                </FrameLayout>
+
+            </LinearLayout>
+
+            <!-- Monthly total -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_monthly_total"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="$0.00"
+                    android:textColor="@color/accent_green_text"
+                    android:textSize="34sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginBottom="6dp"
+                    android:text="/ month"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_subscriptions_summary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="0 subscriptions"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Estimated monthly equivalent"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp" />
+
+        </LinearLayout>
+
+        <!-- Search bar -->
         <EditText
             android:id="@+id/et_search_subscriptions"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="16dp"
+            android:layout_height="50dp"
+            android:layout_marginTop="20dp"
             android:background="@drawable/bg_input_field"
-            android:hint="Search subscriptions…"
+            android:drawableStart="@drawable/ic_subscriptions_search"
+            android:drawablePadding="12dp"
+            android:hint="Search subscriptions..."
             android:importantForAutofill="no"
             android:inputType="text"
+            android:singleLine="true"
             android:paddingHorizontal="16dp"
             android:textColor="@color/text_primary"
             android:textColorHint="@color/text_secondary"
             android:textSize="14sp" />
 
-        <!-- Category Filter Chips: All · Streaming · Food · Utilities -->
+        <!-- Category filters -->
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="14dp"
             android:scrollbars="none">
 
             <LinearLayout
@@ -96,7 +174,7 @@
                     android:background="@drawable/bg_pill_green"
                     android:backgroundTint="@color/primary_green"
                     android:paddingHorizontal="16dp"
-                    android:paddingVertical="8dp"
+                    android:paddingVertical="9dp"
                     android:text="All"
                     android:textColor="@color/button_on_green"
                     android:textSize="13sp"
@@ -109,7 +187,7 @@
                     android:layout_marginEnd="8dp"
                     android:background="@drawable/bg_pill_elevated"
                     android:paddingHorizontal="16dp"
-                    android:paddingVertical="8dp"
+                    android:paddingVertical="9dp"
                     android:text="Streaming"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
@@ -121,7 +199,7 @@
                     android:layout_marginEnd="8dp"
                     android:background="@drawable/bg_pill_elevated"
                     android:paddingHorizontal="16dp"
-                    android:paddingVertical="8dp"
+                    android:paddingVertical="9dp"
                     android:text="Food"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
@@ -130,24 +208,69 @@
                     android:id="@+id/chip_utilities"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
                     android:background="@drawable/bg_pill_elevated"
                     android:paddingHorizontal="16dp"
-                    android:paddingVertical="8dp"
+                    android:paddingVertical="9dp"
                     android:text="Utilities"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/chip_other"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_pill_elevated"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="9dp"
+                    android:text="Other"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+
             </LinearLayout>
+
         </HorizontalScrollView>
+
+        <!-- Subscription list heading -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Your subscriptions"
+                android:textColor="@color/text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_subscription_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0 subscriptions"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+        </LinearLayout>
 
         <!-- Subscription list -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recycler_subscriptions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="14dp"
             android:nestedScrollingEnabled="false"
-            android:clipToPadding="false" />
+            android:clipToPadding="false"
+            android:paddingBottom="24dp"
+            android:overScrollMode="never" />
 
+        <!-- Empty state -->
         <TextView
             android:id="@+id/tv_empty_subscriptions"
             android:layout_width="match_parent"
@@ -159,5 +282,7 @@
             android:textColor="@color/text_secondary"
             android:textSize="14sp"
             android:visibility="gone" />
+
     </LinearLayout>
-</ScrollView>
+
+</androidx.core.widget.NestedScrollView>

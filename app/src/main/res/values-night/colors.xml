@@ -36,4 +36,30 @@
     <color name="brand_disney">#113CCF</color>
     <color name="brand_crave">#1E3A8A</color>
     <color name="brand_doordash">#FF3008</color>
+
+    <!-- Additional subscription brand colours -->
+    <color name="brand_crunchyroll">#F47521</color>
+    <color name="brand_youtube">#FF0033</color>
+    <color name="brand_amazon">#00A8E1</color>
+    <color name="brand_twitch">#9146FF</color>
+    <color name="brand_apple">#808080</color>
+    <color name="brand_chatgpt">#10A37F</color>
+    <color name="brand_microsoft">#0078D4</color>
+    <color name="brand_adobe">#FF0000</color>
+    <color name="brand_uber">#808080</color>
+    <color name="brand_hulu">#1CE783</color>
+    <color name="brand_paramount">#0064FF</color>
+    <color name="brand_playstation">#003791</color>
+    <color name="brand_xbox">#107C10</color>
+    <color name="brand_nintendo">#E60012</color>
+    <color name="brand_duolingo">#58CC02</color>
+    <color name="brand_canva">#00C4CC</color>
+    <color name="brand_discord">#5865F2</color>
+    <color name="brand_google">#4285F4</color>
+    <color name="brand_goodlife">#E31837</color>
+    <color name="brand_rogers">#DA291C</color>
+    <color name="brand_bell">#00549A</color>
+    <color name="brand_fido">#FFCB05</color>
+    <color name="brand_skip">#FF8000</color>
+    <color name="brand_patreon">#FF424D</color>
 </resources>

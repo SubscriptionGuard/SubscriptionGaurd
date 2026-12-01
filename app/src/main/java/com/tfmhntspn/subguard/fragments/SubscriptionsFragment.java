@@ -78,6 +78,9 @@ public class SubscriptionsFragment extends Fragment {
         binding.recyclerSubscriptions.setLayoutManager(
                 new LinearLayoutManager(requireContext()));
 
+        binding.recyclerSubscriptions.setHasFixedSize(false);
+        binding.recyclerSubscriptions.setNestedScrollingEnabled(false);
+
         binding.recyclerSubscriptions.setAdapter(adapter);
 
         // Set up category filters
@@ -86,6 +89,7 @@ public class SubscriptionsFragment extends Fragment {
         chips.put("Streaming", binding.chipStreaming);
         chips.put("Food", binding.chipFood);
         chips.put("Utilities", binding.chipUtilities);
+        chips.put("Other", binding.chipOther);
 
         for (Map.Entry<String, TextView> entry : chips.entrySet()) {
 
@@ -132,6 +136,8 @@ public class SubscriptionsFragment extends Fragment {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 
         if (user == null) {
+            binding.tvMonthlyTotal.setText("—");
+            binding.tvSubscriptionCount.setText("—");
             binding.tvSubscriptionsSummary.setText("Please log in");
             binding.tvEmptySubscriptions.setText(
                     "Log in to see your subscriptions.");
@@ -143,7 +149,9 @@ public class SubscriptionsFragment extends Fragment {
                 .getReference("subscriptions")
                 .child(user.getUid());
 
+        binding.tvMonthlyTotal.setText("—");
         binding.tvSubscriptionsSummary.setText("Loading subscriptions...");
+        binding.tvSubscriptionCount.setText("—");
 
         subscriptionsListener = new ValueEventListener() {
 
@@ -176,6 +184,10 @@ public class SubscriptionsFragment extends Fragment {
 
                 if (binding == null) return;
 
+                // Reset the spending total and subscription count
+                binding.tvMonthlyTotal.setText("—");
+                binding.tvSubscriptionCount.setText("—");
+
                 Toast.makeText(requireContext(),
                         "Unable to load subscriptions: "
                                 + error.getMessage(),
@@ -203,18 +215,28 @@ public class SubscriptionsFragment extends Fragment {
 
             if ("Yearly".equalsIgnoreCase(
                     subscription.getBillingCycle())) {
+
                 monthlyTotal += cost / 12.0;
+
             } else {
+
                 monthlyTotal += cost;
             }
         }
 
-        binding.tvSubscriptionsSummary.setText(String.format(
+        binding.tvMonthlyTotal.setText(String.format(
                 Locale.CANADA,
-                "%d subscriptions · $%.2f / month equivalent",
-                allSubscriptions.size(),
+                "$%.2f",
                 monthlyTotal
         ));
+
+        int count = allSubscriptions.size();
+
+        binding.tvSubscriptionsSummary.setText(
+                count + (count == 1
+                        ? " subscription"
+                        : " subscriptions")
+        );
     }
 
     private void applyFilters() {
@@ -240,7 +262,7 @@ public class SubscriptionsFragment extends Fragment {
                     name.toLowerCase(Locale.ROOT).contains(query);
 
             boolean matchesCategory =
-                    selectedCategory.equals("All")
+                    selectedCategory.equalsIgnoreCase("All")
                             || selectedCategory.equalsIgnoreCase(category);
 
             if (matchesSearch && matchesCategory) {
@@ -250,11 +272,33 @@ public class SubscriptionsFragment extends Fragment {
 
         adapter.setSubscriptions(filtered);
 
+        int count = filtered.size();
+
+        binding.tvSubscriptionCount.setText(
+                count + (count == 1
+                        ? " subscription"
+                        : " subscriptions")
+        );
+
         if (filtered.isEmpty()) {
-            binding.tvEmptySubscriptions.setText(
-                    "No subscriptions found. Tap + to add one.");
+
+            if (allSubscriptions.isEmpty()) {
+
+                binding.tvEmptySubscriptions.setText(
+                        "No subscriptions yet. Tap + to add your first subscription."
+                );
+
+            } else {
+
+                binding.tvEmptySubscriptions.setText(
+                        "No matching subscriptions. Try another search or category."
+                );
+            }
+
             binding.tvEmptySubscriptions.setVisibility(View.VISIBLE);
+
         } else {
+
             binding.tvEmptySubscriptions.setVisibility(View.GONE);
         }
     }
