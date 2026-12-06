@@ -144,17 +144,21 @@
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
 
-                <!-- Progress bar -->
+                <!-- Budget progress bar -->
                 <com.google.android.material.progressindicator.LinearProgressIndicator
                     android:id="@+id/progress_budget"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="8dp"
                     android:layout_marginTop="16dp"
+                    android:indeterminate="false"
+                    android:max="100"
                     android:progress="0"
                     app:indicatorColor="@color/primary_green"
                     app:trackColor="@color/surface_elevated"
-                    app:trackCornerRadius="6dp"
-                    app:trackThickness="8dp" />
+                    app:trackCornerRadius="4dp"
+                    app:trackThickness="8dp"
+                    app:indicatorTrackGapSize="0dp"
+                    app:trackStopIndicatorSize="0dp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -341,81 +345,76 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Top categories"
-                android:textColor="@color/text_primary"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="8dp"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal">
-
-                <View
-                    android:id="@+id/bar_cat_streaming"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginEnd="3dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_pill_green"
-                    android:backgroundTint="@color/primary_green" />
-
-                <View
-                    android:id="@+id/bar_cat_utilities"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginHorizontal="3dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_pill_blue"
-                    android:backgroundTint="@color/accent_blue" />
-
-                <View
-                    android:id="@+id/bar_cat_food"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginStart="3dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_pill_amber"
-                    android:backgroundTint="@color/warning_amber" />
-            </LinearLayout>
-
+            <!-- Card Header -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <TextView
-                    android:id="@+id/tv_cat_streaming"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="● Streaming $0.00"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:text="Top categories"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/tv_cat_utilities"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="● Utilities $0.00"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
-
-                <TextView
-                    android:id="@+id/tv_cat_food"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="● Food $0.00"
+                    android:text="Monthly"
                     android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
+
             </LinearLayout>
+
+            <!-- Dynamic Category Rows -->
+            <LinearLayout
+                android:id="@+id/layout_category_breakdown"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical" />
+
+            <!-- Divider -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="14dp"
+                android:background="@color/card_border" />
+
+            <!-- Total Spending -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Total monthly spending"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tv_category_total"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="$0.00"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+            </LinearLayout>
+
         </LinearLayout>
+
+
 
     </LinearLayout>
 </ScrollView>

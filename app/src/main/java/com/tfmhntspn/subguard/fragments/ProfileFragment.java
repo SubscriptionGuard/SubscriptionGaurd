@@ -27,6 +27,7 @@ import com.tfmhntspn.subguard.databinding.FragmentProfileBinding;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import androidx.appcompat.app.AlertDialog;
 
 public class ProfileFragment extends Fragment {
 
@@ -35,6 +36,39 @@ public class ProfileFragment extends Fragment {
     public static final String FIELD_RENEWAL_ALERTS = "renewalAlerts";
 
     private FragmentProfileBinding binding;
+    public static final String KEY_CURRENCY = "preferred_currency";
+    public static final String FIELD_CURRENCY = "currency";
+
+    private String selectedCurrency = "CAD";
+
+    private final String[] currencyCodes = {
+            "CAD", "USD", "GBP", "EUR",
+            "NGN", "AUD", "INR", "JPY", "ZAR"
+    };
+
+    private final String[] currencyLabels = {
+            "🇨🇦 CAD",
+            "🇺🇸 USD",
+            "🇬🇧 GBP",
+            "🇪🇺 EUR",
+            "🇳🇬 NGN",
+            "🇦🇺 AUD",
+            "🇮🇳 INR",
+            "🇯🇵 JPY",
+            "🇿🇦 ZAR"
+    };
+
+    private final String[] currencyOptions = {
+            "🇨🇦 CAD - Canadian Dollar",
+            "🇺🇸 USD - US Dollar",
+            "🇬🇧 GBP - British Pound",
+            "🇪🇺 EUR - Euro",
+            "🇳🇬 NGN - Nigerian Naira",
+            "🇦🇺 AUD - Australian Dollar",
+            "🇮🇳 INR - Indian Rupee",
+            "🇯🇵 JPY - Japanese Yen",
+            "🇿🇦 ZAR - South African Rand"
+    };
 
     @Nullable
     @Override
@@ -49,6 +83,9 @@ public class ProfileFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
 
         loadProfileDetails();
+        binding.profileContainer.requestFocus();
+        binding.rowCurrency.setOnClickListener(v ->
+                showCurrencyDialog());
 
         binding.switchRenewalAlerts.setOnCheckedChangeListener((buttonView, isChecked) -> {
             requireContext()
@@ -83,6 +120,50 @@ public class ProfileFragment extends Fragment {
                 NavHostFragment.findNavController(this).navigate(R.id.action_profileFragment_to_deleteAccountFragment));
     }
 
+    private void showCurrencyDialog() {
+
+        int checkedItem = 0;
+
+        for (int i = 0; i < currencyCodes.length; i++) {
+            if (currencyCodes[i].equals(selectedCurrency)) {
+                checkedItem = i;
+                break;
+            }
+        }
+
+        final int[] pendingSelection = {checkedItem};
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Select currency")
+                .setSingleChoiceItems(
+                        currencyOptions,
+                        checkedItem,
+                        (dialog, which) -> {
+                            pendingSelection[0] = which;
+                        })
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Confirm", (dialog, which) -> {
+                    selectedCurrency =
+                            currencyCodes[pendingSelection[0]];
+
+                    updateCurrencyDisplay();
+                })
+                .show();
+    }
+
+    private void updateCurrencyDisplay() {
+
+        for (int i = 0; i < currencyCodes.length; i++) {
+            if (currencyCodes[i].equals(selectedCurrency)) {
+                binding.tvCurrency.setText(currencyLabels[i]);
+                return;
+            }
+        }
+
+        selectedCurrency = "CAD";
+        binding.tvCurrency.setText("🇨🇦 CAD");
+    }
+
     private void loadProfileDetails() {
         SharedPreferences prefs = requireContext()
                 .getSharedPreferences(HomeFragment.PREFS_NAME, Context.MODE_PRIVATE);
@@ -94,6 +175,8 @@ public class ProfileFragment extends Fragment {
 
         boolean alertsEnabled = prefs.getBoolean(KEY_RENEWAL_ALERTS, true);
         float savedBudget = prefs.getFloat(KEY_MONTHLY_BUDGET, 150.0f);
+        selectedCurrency = prefs.getString(KEY_CURRENCY, "CAD");
+        updateCurrencyDisplay();
         binding.switchRenewalAlerts.setChecked(alertsEnabled);
         binding.etMonthlyBudget.setText(String.format(Locale.US, "$%.2f", savedBudget));
 
@@ -113,6 +196,13 @@ public class ProfileFragment extends Fragment {
                 @Override
                 public void onDataChange(@NonNull DataSnapshot snapshot) {
                     if (binding == null) return;
+                    String savedCurrency = snapshot.child(FIELD_CURRENCY)
+                            .getValue(String.class);
+
+                    if (savedCurrency != null && !savedCurrency.isEmpty()) {
+                        selectedCurrency = savedCurrency;
+                        updateCurrencyDisplay();
+                    }
 
                     Double budgetVal = snapshot.child(HomeFragment.FIELD_MONTHLY_BUDGET).getValue(Double.class);
                     if (budgetVal != null && budgetVal > 0) {
@@ -154,7 +244,8 @@ public class ProfileFragment extends Fragment {
                 .getSharedPreferences(HomeFragment.PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putBoolean(KEY_RENEWAL_ALERTS, alertsEnabled)
-                .putFloat(KEY_MONTHLY_BUDGET, (float) parsedBudget);
+                .putFloat(KEY_MONTHLY_BUDGET, (float) parsedBudget)
+                .putString(KEY_CURRENCY, selectedCurrency);
 
         if (!updatedName.isEmpty()) {
             binding.tvProfileName.setText(updatedName);
@@ -182,6 +273,7 @@ public class ProfileFragment extends Fragment {
             }
             updates.put(HomeFragment.FIELD_MONTHLY_BUDGET, parsedBudget);
             updates.put(FIELD_RENEWAL_ALERTS, alertsEnabled);
+            updates.put(FIELD_CURRENCY, selectedCurrency);
 
             FirebaseDatabase.getInstance()
                     .getReference("users")

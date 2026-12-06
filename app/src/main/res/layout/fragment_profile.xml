@@ -7,9 +7,12 @@
     android:fillViewport="true">
 
     <LinearLayout
+        android:id="@+id/profile_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
         android:padding="20dp">
 
         <!-- Title -->
@@ -206,11 +209,17 @@
                 android:layout_marginVertical="12dp"
                 android:background="@color/card_border" />
 
+            <!-- Currency Selection Row -->
             <LinearLayout
+                android:id="@+id/row_currency"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:minHeight="40dp">
 
                 <TextView
                     android:layout_width="0dp"
@@ -228,6 +237,15 @@
                     android:textColor="@color/text_primary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginStart="8dp"
+                    android:src="@drawable/ic_chevron_right"
+                    android:contentDescription="Change currency"
+                    app:tint="@color/text_secondary" />
+
             </LinearLayout>
 
             <View

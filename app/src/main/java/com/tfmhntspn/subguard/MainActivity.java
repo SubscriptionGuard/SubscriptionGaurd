@@ -57,7 +57,7 @@ public class MainActivity extends AppCompatActivity {
         ViewCompat.setOnApplyWindowInsetsListener(binding.main, (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-            isImeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || ime.bottom > 0;
+            isImeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
 
             updateBottomNavVisibility();
 
