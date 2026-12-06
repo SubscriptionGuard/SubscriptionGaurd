@@ -49,7 +49,23 @@ public class SubscriptionDetailsFragment extends Fragment {
             if (servicePrice != null) binding.tvServicePrice.setText(servicePrice);
 
             String servicePlan = args.getString("service_plan");
-            if (servicePlan != null) binding.tvServicePlan.setText(servicePlan);
+
+            if (servicePlan != null) {
+                binding.tvServicePlan.setText(servicePlan);
+
+                String plan = servicePlan.replace("/", "").trim();
+
+                if (plan.equalsIgnoreCase("monthly")
+                        || plan.equalsIgnoreCase("month")) {
+                    binding.tvBillingCycle.setText("Monthly");
+                } else if (plan.equalsIgnoreCase("yearly")
+                        || plan.equalsIgnoreCase("year")
+                        || plan.equalsIgnoreCase("annual")) {
+                    binding.tvBillingCycle.setText("Yearly");
+                } else {
+                    binding.tvBillingCycle.setText(plan);
+                }
+            }
 
             String nextRenewal = args.getString("next_renewal");
             if (nextRenewal != null) binding.tvNextRenewal.setText(nextRenewal);
@@ -84,12 +100,6 @@ public class SubscriptionDetailsFragment extends Fragment {
                     editArgs
             );
         });
-
-        binding.cardHowToCancel.setOnClickListener(v ->
-                NavHostFragment.findNavController(this).navigate(R.id.action_subscriptionDetailsFragment_to_cancellationGuideFragment));
-
-        binding.cardWastedMoney.setOnClickListener(v ->
-                NavHostFragment.findNavController(this).navigate(R.id.action_subscriptionDetailsFragment_to_simulatorFragment));
 
         binding.btnDeleteSubscription.setOnClickListener(v ->
                 confirmDeleteSubscription());
