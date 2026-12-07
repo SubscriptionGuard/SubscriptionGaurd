@@ -32,6 +32,7 @@ import com.google.firebase.auth.UserProfileChangeRequest;
 import com.tfmhntspn.subguard.R;
 import com.tfmhntspn.subguard.databinding.FragmentSignUpBinding;
 import com.tfmhntspn.subguard.repositories.UserRepository;
+import com.tfmhntspn.subguard.utils.SessionManager;
 
 
 
@@ -90,24 +91,16 @@ public class SignUpFragment extends Fragment {
                         if (!isAdded()) return;
                         if (task.isSuccessful()) {
                             FirebaseUser user = auth.getCurrentUser();
-                            if (!fullNameText.isEmpty()) {
-                                requireContext()
-                                        .getSharedPreferences(HomeFragment.PREFS_NAME, Context.MODE_PRIVATE)
-                                        .edit()
-                                        .putString(HomeFragment.KEY_CUSTOM_NAME, fullNameText)
-                                        .apply();
-                                if (user != null) {
-                                    UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
-                                            .setDisplayName(fullNameText)
-                                            .build();
-                                    user.updateProfile(profileUpdates);
-                                }
-                            } else {
-                                requireContext()
-                                        .getSharedPreferences(HomeFragment.PREFS_NAME, Context.MODE_PRIVATE)
-                                        .edit()
-                                        .remove(HomeFragment.KEY_CUSTOM_NAME)
-                                        .apply();
+                            SessionManager.startSession(
+                                    requireContext(),
+                                    user,
+                                    fullNameText.isEmpty() ? null : fullNameText
+                            );
+                            if (!fullNameText.isEmpty() && user != null) {
+                                UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
+                                        .setDisplayName(fullNameText)
+                                        .build();
+                                user.updateProfile(profileUpdates);
                             }
 
 
@@ -269,16 +262,11 @@ public class SignUpFragment extends Fragment {
 
                                         if (!isAdded()) return;
 
-                                        requireContext()
-                                                .getSharedPreferences(
-                                                        HomeFragment.PREFS_NAME,
-                                                        Context.MODE_PRIVATE
-                                                )
-                                                .edit()
-                                                .remove(
-                                                        HomeFragment.KEY_CUSTOM_NAME
-                                                )
-                                                .apply();
+                                        SessionManager.startSession(
+                                                requireContext(),
+                                                user,
+                                                null
+                                        );
 
                                         NavHostFragment
                                                 .findNavController(

@@ -10,6 +10,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 
 import com.google.firebase.auth.FirebaseAuth;
@@ -21,6 +22,7 @@ import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 import com.tfmhntspn.subguard.R;
 import com.tfmhntspn.subguard.databinding.FragmentDeleteAccountBinding;
+import com.tfmhntspn.subguard.utils.SessionManager;
 
 public class DeleteAccountFragment extends Fragment {
 
@@ -70,19 +72,18 @@ public class DeleteAccountFragment extends Fragment {
 
     private void deleteAccountAndData() {
         // 1. Clear local SharedPreferences
-        requireContext()
-                .getSharedPreferences(HomeFragment.PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .clear()
-                .apply();
+        SessionManager.clearLocalSession(requireContext());
 
         FirebaseAuth auth = FirebaseAuth.getInstance();
         FirebaseUser user = auth.getCurrentUser();
 
         if (user == null) {
             Toast.makeText(requireContext(), "Local data deleted", Toast.LENGTH_SHORT).show();
-            NavHostFragment.findNavController(this)
-                    .navigate(R.id.action_deleteAccountFragment_to_welcomeFragment);
+            NavController navController = NavHostFragment.findNavController(this);
+            if (navController.getCurrentDestination() != null
+                    && navController.getCurrentDestination().getId() == R.id.deleteAccountFragment) {
+                navController.navigate(R.id.action_deleteAccountFragment_to_welcomeFragment);
+            }
             return;
         }
 
@@ -95,14 +96,17 @@ public class DeleteAccountFragment extends Fragment {
         db.child("users").child(uid).removeValue().addOnCompleteListener(dbTask ->
                 user.delete().addOnCompleteListener(authTask -> {
                     if (!isAdded()) return;
-                    auth.signOut();
+                    SessionManager.signOut(requireContext());
                     Toast.makeText(
                             requireContext(),
                             "Account and data permanently deleted",
                             Toast.LENGTH_SHORT
                     ).show();
-                    NavHostFragment.findNavController(this)
-                            .navigate(R.id.action_deleteAccountFragment_to_welcomeFragment);
+                    NavController navController = NavHostFragment.findNavController(this);
+                    if (navController.getCurrentDestination() != null
+                            && navController.getCurrentDestination().getId() == R.id.deleteAccountFragment) {
+                        navController.navigate(R.id.action_deleteAccountFragment_to_welcomeFragment);
+                    }
                 })
         );
     }

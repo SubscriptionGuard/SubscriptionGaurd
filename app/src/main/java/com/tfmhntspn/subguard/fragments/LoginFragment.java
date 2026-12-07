@@ -29,6 +29,7 @@ import com.google.firebase.auth.GoogleAuthProvider;
 import com.tfmhntspn.subguard.R;
 import com.tfmhntspn.subguard.databinding.FragmentLoginBinding;
 import com.tfmhntspn.subguard.repositories.UserRepository;
+import com.tfmhntspn.subguard.utils.SessionManager;
 
 import java.util.concurrent.Executors;
 
@@ -72,11 +73,7 @@ public class LoginFragment extends Fragment {
                     .addOnCompleteListener(task -> {
                         if (!isAdded()) return;
                         if (task.isSuccessful()) {
-                            requireContext()
-                                    .getSharedPreferences(HomeFragment.PREFS_NAME, Context.MODE_PRIVATE)
-                                    .edit()
-                                    .remove(HomeFragment.KEY_CUSTOM_NAME)
-                                    .apply();
+                            SessionManager.startSession(requireContext(), auth.getCurrentUser(), null);
                             Toast.makeText(requireContext(), "Login Successful", Toast.LENGTH_SHORT).show();
                             userRepository.ensurePublicId(auth.getCurrentUser(), null);
                             NavHostFragment.findNavController(this)
@@ -158,11 +155,7 @@ public class LoginFragment extends Fragment {
                 .addOnCompleteListener(requireActivity(), task -> {
                     if (!isAdded()) return;
                     if (task.isSuccessful()) {
-                        requireContext()
-                                .getSharedPreferences(HomeFragment.PREFS_NAME, Context.MODE_PRIVATE)
-                                .edit()
-                                .remove(HomeFragment.KEY_CUSTOM_NAME)
-                                .apply();
+                        SessionManager.startSession(requireContext(), auth.getCurrentUser(), null);
                         userRepository.ensurePublicId(auth.getCurrentUser(), null);
                         NavHostFragment.findNavController(this)
                                 .navigate(R.id.action_loginFragment_to_homeFragment);

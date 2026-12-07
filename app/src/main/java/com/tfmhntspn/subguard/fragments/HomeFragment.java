@@ -39,12 +39,6 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.LinkedHashMap;
 
 public class HomeFragment extends Fragment {
 
@@ -100,9 +94,6 @@ public class HomeFragment extends Fragment {
         binding.cardActionScan.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigate(R.id.action_homeFragment_to_scanReceiptFragment));
 
-        binding.cardActionSimulator.setOnClickListener(v ->
-                NavHostFragment.findNavController(this).navigate(R.id.action_homeFragment_to_simulatorFragment));
-
         binding.btnSeeAllRenewals.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigate(R.id.action_homeFragment_to_subscriptionsFragment));
     }
@@ -114,7 +105,8 @@ public class HomeFragment extends Fragment {
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
         if (currentUser == null) {
             updateBurnRateUi(0.0, 0, currentMonthlyBudget);
-            updateTopCategoriesUi(new LinkedHashMap<>());            binding.tvNoUpcomingRenewals.setVisibility(View.VISIBLE);
+            updateTopCategoriesUi(0.0, 0.0, 0.0);
+            binding.tvNoUpcomingRenewals.setVisibility(View.VISIBLE);
             return;
         }
 
@@ -148,14 +140,9 @@ public class HomeFragment extends Fragment {
                 if (binding == null) return;
 
                 double monthlyBurnTotal = 0.0;
-
-                Map<String, Double> categoryTotals = new LinkedHashMap<>();
-
-                categoryTotals.put("Streaming", 0.0);
-                categoryTotals.put("Utilities", 0.0);
-                categoryTotals.put("Food", 0.0);
-                categoryTotals.put("Other", 0.0);
-
+                double streamingMonthly = 0.0;
+                double utilitiesMonthly = 0.0;
+                double foodMonthly = 0.0;
                 int activeCount = 0;
                 int upcomingCount = 0;
 
@@ -172,30 +159,14 @@ public class HomeFragment extends Fragment {
                             ? cost / 12.0 : cost;
                     monthlyBurnTotal += monthlyEquivalent;
 
-                    String category = sub.getCategory() != null
-                            ? sub.getCategory().trim() : "";
-
-                    if (category.isEmpty()) {
-                        category = "Other";
+                    String category = sub.getCategory() != null ? sub.getCategory() : "";
+                    if ("Streaming".equalsIgnoreCase(category)) {
+                        streamingMonthly += monthlyEquivalent;
+                    } else if ("Utilities".equalsIgnoreCase(category)) {
+                        utilitiesMonthly += monthlyEquivalent;
+                    } else if ("Food".equalsIgnoreCase(category)) {
+                        foodMonthly += monthlyEquivalent;
                     }
-
-// Normalize category names
-                    String normalizedCategory = category;
-
-                    for (String existingCategory : categoryTotals.keySet()) {
-                        if (existingCategory.equalsIgnoreCase(category)) {
-                            normalizedCategory = existingCategory;
-                            break;
-                        }
-                    }
-
-                    double existingTotal = categoryTotals.containsKey(normalizedCategory)
-                            ? categoryTotals.get(normalizedCategory) : 0.0;
-
-                    categoryTotals.put(
-                            normalizedCategory,
-                            existingTotal + monthlyEquivalent
-                    );
 
                     // Check if nextRenewalDate ("yyyy-MM-dd") is 1 to 7 days away; remove on charge day (<= 0)
                     int daysUntil = calculateDaysUntilCharge(sub.getNextRenewalDate(), todayCal);
@@ -210,7 +181,8 @@ public class HomeFragment extends Fragment {
                 currentActiveCount = activeCount;
 
                 updateBurnRateUi(currentBurnRate, currentActiveCount, currentMonthlyBudget);
-                updateTopCategoriesUi(categoryTotals);                binding.tvNoUpcomingRenewals.setVisibility(upcomingCount == 0 ? View.VISIBLE : View.GONE);
+                updateTopCategoriesUi(streamingMonthly, utilitiesMonthly, foodMonthly);
+                binding.tvNoUpcomingRenewals.setVisibility(upcomingCount == 0 ? View.VISIBLE : View.GONE);
 
                 // Keep users/{uid}/burnRate and activeCount synced in Firebase
                 Map<String, Object> summaryUpdates = new HashMap<>();
@@ -280,247 +252,28 @@ public class HomeFragment extends Fragment {
         );
     }
 
+    private void updateTopCategoriesUi(double streaming, double utilities, double food) {
+        binding.tvCatStreaming.setText(String.format(Locale.US, "● Streaming $%.2f", streaming));
+        binding.tvCatUtilities.setText(String.format(Locale.US, "● Utilities $%.2f", utilities));
+        binding.tvCatFood.setText(String.format(Locale.US, "● Food $%.2f", food));
 
-    private void updateTopCategoriesUi(Map<String, Double> categoryTotals) {
+        double total = streaming + utilities + food;
+        float wStreaming = total > 0 ? (float) Math.max(5.0, (streaming / total) * 100.0) : 1f;
+        float wUtilities = total > 0 ? (float) Math.max(5.0, (utilities / total) * 100.0) : 1f;
+        float wFood = total > 0 ? (float) Math.max(5.0, (food / total) * 100.0) : 1f;
 
-        if (binding == null) return;
-
-        binding.layoutCategoryBreakdown.removeAllViews();
-
-        Map<String, Double> displayTotals = new LinkedHashMap<>();
-
-        displayTotals.put("Streaming", 0.0);
-        displayTotals.put("Utilities", 0.0);
-        displayTotals.put("Food", 0.0);
-        displayTotals.put("Other", 0.0);
-
-        displayTotals.putAll(categoryTotals);
-
-        double total = 0.0;
-
-        for (double amount : displayTotals.values()) {
-            total += amount;
-        }
-
-        // Sort categories from highest to lowest spending
-        List<Map.Entry<String, Double>> sortedCategories =
-                new ArrayList<>(displayTotals.entrySet());
-
-        sortedCategories.sort((a, b) ->
-                Double.compare(b.getValue(), a.getValue()));
-
-        for (Map.Entry<String, Double> entry : sortedCategories) {
-
-            addCategoryRow(
-                    entry.getKey(),
-                    entry.getValue(),
-                    total
-            );
-        }
-
-        binding.tvCategoryTotal.setText(
-                String.format(Locale.CANADA, "$%.2f", total)
-        );
+        setBarWeight(binding.barCatStreaming, wStreaming);
+        setBarWeight(binding.barCatUtilities, wUtilities);
+        setBarWeight(binding.barCatFood, wFood);
     }
 
-    private void addCategoryRow(String category,
-                                double amount,
-                                double total) {
-
-        Context context = requireContext();
-
-        int categoryColor = getCategoryColor(category);
-
-        // Main row container
-        LinearLayout container = new LinearLayout(context);
-        container.setOrientation(LinearLayout.VERTICAL);
-
-        LinearLayout.LayoutParams containerParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-
-        containerParams.bottomMargin = dp(14);
-        container.setLayoutParams(containerParams);
-
-        // Category name and amount row
-        LinearLayout header = new LinearLayout(context);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-
-        // Colored category dot
-        View dot = new View(context);
-
-        LinearLayout.LayoutParams dotParams =
-                new LinearLayout.LayoutParams(dp(9), dp(9));
-
-        dotParams.rightMargin = dp(8);
-        dot.setLayoutParams(dotParams);
-
-        dot.setBackground(
-                createRoundedBackground(categoryColor, 10)
-        );
-
-        // Category name
-        TextView nameView = new TextView(context);
-
-        nameView.setLayoutParams(
-                new LinearLayout.LayoutParams(
-                        0,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        1f
-                )
-        );
-
-        nameView.setText(category);
-        nameView.setTextSize(13);
-
-        nameView.setTextColor(
-                ContextCompat.getColor(context, R.color.text_primary)
-        );
-
-        // Category amount
-        TextView amountView = new TextView(context);
-
-        amountView.setText(
-                String.format(Locale.CANADA, "$%.2f", amount)
-        );
-
-        amountView.setTextSize(13);
-        amountView.setTypeface(
-                amountView.getTypeface(), Typeface.BOLD
-        );
-
-        amountView.setTextColor(
-                ContextCompat.getColor(context, R.color.text_primary)
-        );
-
-        header.addView(dot);
-        header.addView(nameView);
-        header.addView(amountView);
-
-        container.addView(header);
-
-        // Progress bar
-        LinearLayout progressBar = new LinearLayout(context);
-        progressBar.setOrientation(LinearLayout.HORIZONTAL);
-
-        LinearLayout.LayoutParams progressParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        dp(7)
-                );
-
-        progressParams.topMargin = dp(8);
-        progressBar.setLayoutParams(progressParams);
-
-        progressBar.setBackground(
-                createRoundedBackground(
-                        ContextCompat.getColor(
-                                context, R.color.surface_elevated
-                        ),
-                        10
-                )
-        );
-
-        float fraction = total > 0
-                ? (float) (amount / total)
-                : 0f;
-
-        fraction = Math.max(0f, Math.min(1f, fraction));
-
-        progressBar.setWeightSum(1f);
-
-        // Filled portion
-        if (fraction > 0f) {
-
-            View filledBar = new View(context);
-
-            filledBar.setLayoutParams(
-                    new LinearLayout.LayoutParams(
-                            0,
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            fraction
-                    )
-            );
-
-            filledBar.setBackground(
-                    createRoundedBackground(categoryColor, 10)
-            );
-
-            progressBar.addView(filledBar);
-        }
-
-        // Empty portion
-        if (fraction < 1f) {
-
-            View remainingBar = new View(context);
-
-            remainingBar.setLayoutParams(
-                    new LinearLayout.LayoutParams(
-                            0,
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            1f - fraction
-                    )
-            );
-
-            progressBar.addView(remainingBar);
-        }
-
-        container.addView(progressBar);
-
-        binding.layoutCategoryBreakdown.addView(container);
-    }
-
-    private int getCategoryColor(String category) {
-
-        Context context = requireContext();
-
-        switch (category.toLowerCase(Locale.ROOT)) {
-
-            case "streaming":
-                return ContextCompat.getColor(
-                        context, R.color.primary_green
-                );
-
-            case "utilities":
-                return ContextCompat.getColor(
-                        context, R.color.accent_blue
-                );
-
-            case "food":
-                return ContextCompat.getColor(
-                        context, R.color.warning_amber
-                );
-
-            case "other":
-                return Color.parseColor("#929AA5");
-
-            default:
-                return Color.parseColor("#A78BFA");
+    private void setBarWeight(@NonNull View bar, float weight) {
+        ViewGroup.LayoutParams lp = bar.getLayoutParams();
+        if (lp instanceof LinearLayout.LayoutParams) {
+            ((LinearLayout.LayoutParams) lp).weight = weight;
+            bar.setLayoutParams(lp);
         }
     }
-
-    private GradientDrawable createRoundedBackground(
-            int color, int radius) {
-
-        GradientDrawable drawable = new GradientDrawable();
-
-        drawable.setColor(color);
-        drawable.setCornerRadius(dp(radius));
-
-        return drawable;
-    }
-
-    private int dp(float value) {
-        return Math.round(
-                value * getResources().getDisplayMetrics().density
-        );
-    }
-
-
-
 
     private void addUpcomingRenewalRow(String name, double price, int daysUntil) {
         Context context = requireContext();
