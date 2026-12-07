@@ -13,44 +13,48 @@
         android:padding="20dp">
 
         <!-- Top Bar -->
-        <LinearLayout
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_height="40dp">
 
             <ImageButton
                 android:id="@+id/btn_back"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
+                android:layout_gravity="start|center_vertical"
                 android:background="@drawable/bg_circle_elevated"
                 android:contentDescription="Back"
                 android:src="@drawable/ic_arrow_back"
                 app:tint="@color/text_primary" />
 
             <TextView
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
+                android:layout_gravity="center"
                 android:text="Subscription"
                 android:textColor="@color/text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
-            <TextView
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_edit_subscription"
-                android:layout_width="40dp"
-                android:layout_height="48dp"
-                android:gravity="center"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_gravity="end|center_vertical"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="0dp"
                 android:text="Edit"
-                android:textColor="@color/accent_green_text"
-                android:textSize="15sp"
+                android:textAllCaps="false"
+                android:textColor="@color/white"
+                android:textSize="14sp"
                 android:textStyle="bold"
-                android:clickable="true"
-                android:focusable="true"
-                android:background="?attr/selectableItemBackgroundBorderless" />
-        </LinearLayout>
+                app:backgroundTint="@color/accent_green_text"
+                app:cornerRadius="18dp" />
+        </FrameLayout>
 
         <!-- Brand Hero Header -->
         <LinearLayout
@@ -228,11 +232,6 @@
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
-
-        <Space
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
 
         <!-- Delete Subscription Button -->
         <com.google.android.material.button.MaterialButton

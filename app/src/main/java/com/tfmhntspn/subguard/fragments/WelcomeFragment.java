@@ -19,10 +19,12 @@ import androidx.annotation.Nullable;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.fragment.app.Fragment;
+import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 
 import com.tfmhntspn.subguard.R;
 import com.tfmhntspn.subguard.databinding.FragmentWelcomeBinding;
+import com.tfmhntspn.subguard.utils.SessionManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -62,6 +64,15 @@ public class WelcomeFragment extends Fragment {
 
         super.onViewCreated(view, savedInstanceState);
 
+        if (SessionManager.isSignedIn()) {
+            NavController navController = NavHostFragment.findNavController(this);
+            if (navController.getCurrentDestination() != null
+                    && navController.getCurrentDestination().getId() == R.id.welcomeFragment) {
+                navController.navigate(R.id.action_welcomeFragment_to_homeFragment);
+            }
+            return;
+        }
+
         binding.btnLogIn.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigate(
                         R.id.action_welcomeFragment_to_loginFragment
@@ -70,11 +81,6 @@ public class WelcomeFragment extends Fragment {
         binding.btnCreateAccount.setOnClickListener(v ->
                 NavHostFragment.findNavController(this).navigate(
                         R.id.action_welcomeFragment_to_signUpFragment
-                ));
-
-        binding.btnDemo.setOnClickListener(v ->
-                NavHostFragment.findNavController(this).navigate(
-                        R.id.action_welcomeFragment_to_homeFragment
                 ));
 
         // Start scrolling after the rows have been measured
@@ -222,6 +228,10 @@ public class WelcomeFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+
+        if (SessionManager.isSignedIn()) {
+            return;
+        }
 
         applyDarkSystemBars();
 

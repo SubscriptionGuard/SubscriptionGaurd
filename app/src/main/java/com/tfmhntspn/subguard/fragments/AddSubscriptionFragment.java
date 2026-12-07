@@ -98,6 +98,10 @@ public class AddSubscriptionFragment extends Fragment {
         if (args != null) {
             editingSubscriptionId = args.getString("subscription_id");
         }
+
+        binding.btnBack.setOnClickListener(v ->
+                NavHostFragment.findNavController(this).navigateUp());
+
         binding.btnPickDate.setOnClickListener(v ->
                 showRenewalDatePicker());
 

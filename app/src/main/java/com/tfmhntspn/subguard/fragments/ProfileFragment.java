@@ -11,6 +11,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 
 import com.google.firebase.auth.FirebaseAuth;
@@ -23,6 +24,7 @@ import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 import com.tfmhntspn.subguard.R;
 import com.tfmhntspn.subguard.databinding.FragmentProfileBinding;
+import com.tfmhntspn.subguard.utils.SessionManager;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -107,13 +109,12 @@ public class ProfileFragment extends Fragment {
         binding.btnSaveChanges.setOnClickListener(v -> saveProfileChanges());
 
         binding.btnExitDemo.setOnClickListener(v -> {
-            requireContext()
-                    .getSharedPreferences(HomeFragment.PREFS_NAME, Context.MODE_PRIVATE)
-                    .edit()
-                    .remove(HomeFragment.KEY_CUSTOM_NAME)
-                    .apply();
-            FirebaseAuth.getInstance().signOut();
-            NavHostFragment.findNavController(this).navigate(R.id.action_profileFragment_to_welcomeFragment);
+            SessionManager.signOut(requireContext());
+            NavController navController = NavHostFragment.findNavController(this);
+            if (navController.getCurrentDestination() != null
+                    && navController.getCurrentDestination().getId() == R.id.profileFragment) {
+                navController.navigate(R.id.action_profileFragment_to_welcomeFragment);
+            }
         });
 
         binding.btnDeleteAccount.setOnClickListener(v ->

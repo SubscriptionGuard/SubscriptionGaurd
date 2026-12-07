@@ -256,17 +256,7 @@
             app:backgroundTint="#EEF0EB"
             app:cornerRadius="14dp" />
 
-        <!-- Demo mode -->
-        <TextView
-            android:id="@+id/btn_demo"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:layout_marginTop="12dp"
-            android:gravity="center"
-            android:paddingHorizontal="16dp"
-            android:text="Continue in Demo Mode ›"
-            android:textColor="#69716A"
-            android:textSize="13sp" />
+
 
     </LinearLayout>
 
